@@ -1,12 +1,6 @@
 {
-  "projectId": "gen-lang-client-0171730681",
-  "appId": "1:533755930913:web:2231e73223ea4cbe4f3660",
-  "apiKey": "AIzaSyAvlXXqVFAl973o4wz7_sA9IugV6pVWbMs",
-  "authDomain": "gen-lang-client-0171730681.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-07d0a2d9-6747-4f58-94ed-8672c4d48a64",
-  "storageBucket": "gen-lang-client-0171730681.firebasestorage.app",
-  "messagingSenderId": "533755930913",
-  "measurementId": "",
-  "oAuthClientId": "533755930913-t9onajs2lf82ia9f85i9oaup55d16q5i.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "expense-tracker-4c3a6",
+  "appId": "1:1079398225839:web:c5f4265d384f655938415a",
+  "apiKey": "AIzaSyBfAuplB6Z50UeNbHCA0J8lnGSd0lTDBGM",
+  "authDomain": "expense-tracker-4c3a6.firebaseapp.com"
 }
