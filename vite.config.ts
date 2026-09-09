@@ -66,7 +66,15 @@ function aistudioMediaPlugin(): Plugin {
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), aistudioMediaPlugin()],
+    // GitHub Pages project URL
+    base: '/Expense-Tracker/',
+
+    plugins: [
+      react(),
+      tailwindcss(),
+      aistudioMediaPlugin(),
+    ],
+
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
