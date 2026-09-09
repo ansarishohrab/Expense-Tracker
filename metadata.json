@@ -1,0 +1,6 @@
+{
+  "name": "Expense Tracker",
+  "description": "Real-time Firestore expense table with Indian Rupee (₹) formatting, analytics, and record management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

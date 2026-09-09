@@ -1,0 +1,65 @@
+{
+  "entities": {
+    "Expense": {
+      "title": "Expense",
+      "description": "An expense item with amount in Indian Rupees (INR)",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns this expense record",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Description or merchant name of the expense",
+          "maxLength": 200
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount in Indian Rupees (INR)"
+        },
+        "category": {
+          "type": "string",
+          "description": "Expense category (e.g. Food & Dining, Groceries, Travel & Transport, Bills & Utilities, Shopping, Entertainment, Investments)",
+          "maxLength": 100
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of expense in YYYY-MM-DD format",
+          "maxLength": 30
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment mode used (e.g. UPI / GPay, PhonePe, Credit Card, Net Banking, Cash)",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes or remarks",
+          "maxLength": 1000
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code, standard INR",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when document was created"
+        }
+      },
+      "required": ["ownerId", "title", "amount", "category", "date"]
+    }
+  },
+  "firestore": {
+    "/transactions/{transactionId}": {
+      "schema": "Expense",
+      "description": "Collection of user transaction records"
+    },
+    "/Expense Tracker/{expenseId}": {
+      "schema": "Expense",
+      "description": "Collection of user expense tracker records"
+    }
+  }
+}
