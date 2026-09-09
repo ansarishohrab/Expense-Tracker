@@ -6,8 +6,6 @@ import {
   updateExpenseDoc,
   deleteExpenseDoc,
   seedSampleIndianExpenses,
-  getSavedCollectionName,
-  setSavedCollectionName,
   getActiveFirebaseConfig,
   onAuthChanged,
   signOutCurrentUser,
@@ -19,7 +17,6 @@ import { ExpenseTable } from './components/ExpenseTable';
 import { MonthlyTransactionWidget } from './components/MonthlyTransactionWidget';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { RawDocModal } from './components/RawDocModal';
-import { FirestoreConfigModal } from './components/FirestoreConfigModal';
 import { AuthModal } from './components/AuthModal';
 import { formatINR } from './utils/currency';
 import {
@@ -37,7 +34,7 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  const [collectionName, setCollectionName] = useState<string>(() => getSavedCollectionName());
+  const collectionName = 'transactions';
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
@@ -48,7 +45,6 @@ export default function App() {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
   const [inspectItem, setInspectItem] = useState<ExpenseItem | null>(null);
-  const [isConfigModalOpen, setIsConfigModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [seeding, setSeeding] = useState<boolean>(false);
   const [tableSearchFilter, setTableSearchFilter] = useState<string>('');
@@ -126,12 +122,6 @@ export default function App() {
     };
   }, [connectToFirestore]);
 
-  // Handle changing collection
-  const handleCollectionChange = (newCol: string) => {
-    setCollectionName(newCol);
-    setSavedCollectionName(newCol);
-    showToast(`Switched collection to "${newCol}"`, 'info');
-  };
 
   // Add or Edit save handler
   const handleSaveExpense = async (data: {
@@ -207,7 +197,6 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
       {/* App Header */}
       <Header
-        collectionName={collectionName}
         projectId={activeConfig.projectId || 'Firebase'}
         totalExpensesCount={expenses.length}
         loading={loading}
@@ -218,7 +207,6 @@ export default function App() {
           setEditingExpense(null);
           setIsAddModalOpen(true);
         }}
-        onOpenConfigModal={() => setIsConfigModalOpen(true)}
         onRefresh={() => connectToFirestore()}
       />
 
@@ -270,15 +258,8 @@ export default function App() {
                   <div className="mt-2.5 flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setIsConfigModalOpen(true)}
-                      className="px-3 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-xs font-medium text-amber-900 transition-colors"
-                    >
-                      Configure Collection / Credentials
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => connectToFirestore()}
-                      className="px-3 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100/50 text-xs font-medium text-amber-900 transition-colors"
+                      className="px-3 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-xs font-medium text-amber-900 transition-colors"
                     >
                       Retry Connection
                     </button>
@@ -321,14 +302,6 @@ export default function App() {
                 <span className="text-slate-500">
                   Currency standard: <strong className="text-slate-800">INR (₹)</strong>
                 </span>
-                <div className="h-3 w-px bg-slate-200" />
-                <button
-                  type="button"
-                  onClick={() => setIsConfigModalOpen(true)}
-                  className="text-slate-700 hover:text-slate-900 font-medium underline underline-offset-2"
-                >
-                  Switch Collection
-                </button>
               </div>
             </div>
 
@@ -459,14 +432,6 @@ export default function App() {
         collectionName={collectionName}
       />
 
-      {/* Firestore Connection Settings Modal */}
-      <FirestoreConfigModal
-        isOpen={isConfigModalOpen}
-        onClose={() => setIsConfigModalOpen(false)}
-        collectionName={collectionName}
-        onCollectionChange={handleCollectionChange}
-        onRefresh={() => connectToFirestore()}
-      />
 
       {/* Email & Password Auth Modal */}
       <AuthModal

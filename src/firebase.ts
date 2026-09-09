@@ -57,54 +57,30 @@ export interface FirestoreErrorInfo {
   };
 }
 
-// Allow local overrides if user has their own Firebase project credentials
-const STORAGE_KEY_CUSTOM_CONFIG = 'custom_firebase_config';
-const STORAGE_KEY_COLLECTION_NAME = 'custom_firestore_collection';
+// Fixed collection name and locked project configuration (no user overrides)
+export const DEFAULT_COLLECTION = 'transactions';
 
 export function getSavedCollectionName(): string {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_COLLECTION_NAME);
-    if (saved && saved.trim()) return saved.trim();
-  } catch {
-    // ignore
-  }
-  return 'transactions';
+  return DEFAULT_COLLECTION;
 }
 
-export function setSavedCollectionName(name: string): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_COLLECTION_NAME, name.trim());
-  } catch {
-    // ignore
-  }
+export function setSavedCollectionName(_name: string): void {
+  // Collection is locked; no-op
 }
 
 export function getActiveFirebaseConfig() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_CUSTOM_CONFIG);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.projectId && parsed.apiKey) {
-        return parsed;
-      }
-    }
-  } catch {
-    // fallback
-  }
+  // Always use the project configuration from firebase-applet-config.json
   return defaultConfig;
 }
 
-export function saveCustomFirebaseConfig(config: any): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_CUSTOM_CONFIG, JSON.stringify(config));
-  } catch {
-    // ignore
-  }
+export function saveCustomFirebaseConfig(_config: any): void {
+  // Configuration is locked; no-op
 }
 
 export function clearCustomFirebaseConfig(): void {
   try {
-    localStorage.removeItem(STORAGE_KEY_CUSTOM_CONFIG);
+    localStorage.removeItem('custom_firebase_config');
+    localStorage.removeItem('custom_firestore_collection');
   } catch {
     // ignore
   }
@@ -129,7 +105,7 @@ export function getFirebaseApp(): FirebaseApp {
 export function getFirestoreDB(): Firestore {
   if (cachedFirestore) return cachedFirestore;
   const app = getFirebaseApp();
-  const config = getActiveFirebaseConfig();
+  const config = getActiveFirebaseConfig() as any;
   if (config.firestoreDatabaseId && config.firestoreDatabaseId !== '(default)') {
     try {
       cachedFirestore = getFirestore(app, config.firestoreDatabaseId);
