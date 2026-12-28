@@ -174,3 +174,73 @@ test('expenses group by date with Today/Yesterday labels and totals', () => {
   assert.equal(groups[2].label, '20 Dec 2026');
   assert.equal(dateGroupLabel('2026-12-28', today), 'Today');
 });
+
+import { monthComparison } from '../src/utils/comparison';
+
+test('monthComparison: more / less / same than last month', () => {
+  const dec = new Date(2026, 11, 28, 12, 0);
+  const up = monthComparison(
+    [
+      { amount: 112400, date: '2026-12-10' },
+      { amount: 85000, date: '2026-11-15' },
+      { amount: 9999, date: '2026-10-01' }, // older month ignored
+    ],
+    dec,
+  );
+  assert.equal(up.direction, 'up');
+  assert.equal(up.previousMonth, 10);
+  assert.equal(up.previousTotal, 85000);
+  assert.ok(Math.abs((up.percentChange ?? 0) - 32.235) < 0.01);
+
+  const down = monthComparison(
+    [
+      { amount: 91800, date: '2026-12-02' },
+      { amount: 100000, date: '2026-11-20' },
+    ],
+    dec,
+  );
+  assert.equal(down.direction, 'down');
+  assert.ok(Math.abs((down.percentChange ?? 0) + 8.2) < 0.01);
+
+  const same = monthComparison(
+    [
+      { amount: 5000, date: '2026-12-01' },
+      { amount: 5000, date: '2026-11-01' },
+    ],
+    dec,
+  );
+  assert.equal(same.direction, 'same');
+  assert.equal(same.percentChange, 0);
+});
+
+test('monthComparison: no last-month spending, and nothing at all', () => {
+  const dec = new Date(2026, 11, 28, 12, 0);
+  const noPrev = monthComparison([{ amount: 6000, date: '2026-12-05' }], dec);
+  assert.equal(noPrev.direction, 'no-previous');
+  assert.equal(noPrev.percentChange, null);
+  assert.equal(noPrev.previousTotal, 0);
+
+  assert.equal(monthComparison([], dec).direction, 'none');
+  // Last month only: 100% less, not hidden.
+  const onlyPrev = monthComparison([{ amount: 7000, date: '2026-11-11' }], dec);
+  assert.equal(onlyPrev.direction, 'down');
+  assert.equal(onlyPrev.percentChange, -100);
+});
+
+test('monthComparison: January compares with December last year, legacy dates count', () => {
+  const jan = new Date(2027, 0, 15, 12, 0);
+  const result = monthComparison(
+    [
+      { amount: 9000, date: '2027-01-10' },
+      { amount: 10000, date: '31-Dec-26' }, // legacy bank-import format
+      { amount: 50000, date: '2026-12-01' },
+      { amount: 7777, date: '2027-12-01' }, // next December ignored
+    ],
+    jan,
+  );
+  assert.equal(result.previousMonth, 11);
+  assert.equal(result.previousYear, 2026);
+  assert.equal(result.previousTotal, 60000);
+  assert.equal(result.direction, 'down');
+  assert.equal(result.percentChange, -85);
+});

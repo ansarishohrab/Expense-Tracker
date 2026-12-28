@@ -3,7 +3,8 @@ import { ExpenseItem } from '../types';
 import { formatINR } from '../utils/currency';
 import { extractYearMonth, formatLocalDateYMD } from '../utils/date';
 import { pluralize } from '../utils/plural';
-import { Plus } from 'lucide-react';
+import { monthComparison } from '../utils/comparison';
+import { Minus, Plus, TrendingDown, TrendingUp } from 'lucide-react';
 
 interface StatsSummaryProps {
   expenses: ExpenseItem[];
@@ -48,8 +49,12 @@ export const StatsSummary: React.FC<StatsSummaryProps> = ({ expenses, onAddExpen
       monthLabel: `${MONTH_NAMES[currMonth]} ${currYear}`,
       average: monthCount > 0 ? monthTotal / monthCount : 0,
       highest,
+      comparison: monthComparison(expenses, now),
     };
   }, [expenses]);
+
+  const { comparison } = stats;
+  const prevMonthName = MONTH_NAMES[comparison.previousMonth];
 
   return (
     <section
@@ -67,6 +72,47 @@ export const StatsSummary: React.FC<StatsSummaryProps> = ({ expenses, onAddExpen
             {pluralize(stats.monthCount, 'expense')} this month
             {stats.todayTotal > 0 && <> &bull; {formatINR(stats.todayTotal)} today</>}
           </p>
+          {comparison.direction !== 'none' && (
+            <p
+              className={`mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-medium ${
+                comparison.direction === 'up'
+                  ? 'text-rose-300'
+                  : comparison.direction === 'down'
+                    ? 'text-emerald-300'
+                    : 'text-slate-300'
+              }`}
+            >
+              {comparison.direction === 'up' && (
+                <>
+                  <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {Math.abs(comparison.percentChange ?? 0).toFixed(1)}% more than {prevMonthName}{' '}
+                    ({formatINR(comparison.previousTotal, { showDecimals: comparison.previousTotal % 1 !== 0 })})
+                  </span>
+                </>
+              )}
+              {comparison.direction === 'down' && (
+                <>
+                  <TrendingDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {Math.abs(comparison.percentChange ?? 0).toFixed(1)}% less than {prevMonthName}{' '}
+                    ({formatINR(comparison.previousTotal, { showDecimals: comparison.previousTotal % 1 !== 0 })})
+                  </span>
+                </>
+              )}
+              {comparison.direction === 'same' && (
+                <>
+                  <Minus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Same as {prevMonthName} ({formatINR(comparison.previousTotal, { showDecimals: comparison.previousTotal % 1 !== 0 })})
+                  </span>
+                </>
+              )}
+              {comparison.direction === 'no-previous' && (
+                <span>No spending in {prevMonthName} to compare</span>
+              )}
+            </p>
+          )}
         </div>
 
         <button
