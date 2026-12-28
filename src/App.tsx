@@ -82,7 +82,7 @@ export default function App() {
       setExpenses([]);
       showToast('Signed out successfully', 'info');
     } catch (err: any) {
-      showToast(`Sign out failed: ${err.message}`, 'error');
+      showToast('Could not sign out. Please try again.', 'error');
     }
   };
 
@@ -113,7 +113,7 @@ export default function App() {
       },
       (err: Error) => {
         console.error('Firestore listener error:', err);
-        setError(err.message || 'Failed to fetch transactions from Firestore.');
+        setError('Please check your connection and try again.');
         setLoading(false);
       }
     );
@@ -137,8 +137,8 @@ export default function App() {
   }) => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
-      showToast('Please sign in to save transactions', 'error');
-      throw new Error('Please sign in to save transactions. Your entries are kept in the form.');
+      showToast('Please sign in to save expenses', 'error');
+      throw new Error('Please sign in to save expenses. Your entries are kept in the form.');
     }
 
     try {
@@ -151,7 +151,7 @@ export default function App() {
         showToast(`Added "${data.title}" (${formatINR(data.amount)})`, 'success');
       }
     } catch (err: any) {
-      showToast(`Operation failed: ${err.message}`, 'error');
+      showToast('Could not save this expense. Please try again.', 'error');
       // Rethrow so AddExpenseModal keeps the form open instead of
       // closing and losing the user's entries.
       throw err;
@@ -162,7 +162,7 @@ export default function App() {
   const handleDeleteExpense = (id: string, title: string) => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
-      showToast('Please sign in to delete transactions', 'error');
+      showToast('Please sign in to delete expenses', 'error');
       return;
     }
     setPendingDelete({ id, title });
@@ -178,7 +178,7 @@ export default function App() {
       setPendingDelete(null);
     } catch (err: any) {
       console.error('Failed to delete expense:', err);
-      showToast(`Failed to delete: ${err.message}`, 'error');
+      showToast('Could not delete this expense. Please try again.', 'error');
     } finally {
       setDeleting(false);
     }
@@ -188,7 +188,7 @@ export default function App() {
   const handleSeedSampleData = async () => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
-      showToast('Please sign in to seed sample transactions', 'error');
+      showToast('Please sign in to add sample expenses', 'error');
       return;
     }
 
@@ -198,7 +198,7 @@ export default function App() {
       showToast(`Added ${count} sample expenses`, 'success');
     } catch (err: any) {
       console.error('Failed to seed:', err);
-      showToast(`Seeding failed: ${err.message}`, 'error');
+      showToast('Could not add sample expenses. Please try again.', 'error');
     } finally {
       setSeeding(false);
     }
@@ -212,15 +212,11 @@ export default function App() {
         currentUser={currentUser}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
-        onOpenAddModal={() => {
-          setEditingExpense(null);
-          setIsAddModalOpen(true);
-        }}
         onRefresh={handleRefresh}
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <main className="flex-1 max-w-3xl lg:max-w-4xl xl:max-w-[60rem] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
         {authLoading ? (
           <div className="flex flex-col items-center justify-center py-24 text-center space-y-3">
             <div className="w-8 h-8 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
@@ -340,7 +336,6 @@ export default function App() {
         }}
         onSave={handleSaveExpense}
         editingExpense={editingExpense}
-        collectionName={collectionName}
       />
 
       </Suspense>

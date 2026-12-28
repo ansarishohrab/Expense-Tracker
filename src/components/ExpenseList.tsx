@@ -35,7 +35,7 @@ type SortOption = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc' | 'tit
 const PAGE_SIZE = 30;
 
 const inputClass =
-  'w-full min-w-0 px-3 py-2.5 bg-white rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-colors';
+  'w-full min-w-0 pl-3 pr-9 py-2.5 bg-white rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-colors';
 
 /**
  * Simple date-grouped expense list. Search, filters, sorting and CSV export
@@ -300,7 +300,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-[1.15fr_1.35fr_0.85fr_1.1fr] gap-2">
             <label className="block">
               <span className="sr-only">Filter by category</span>
               <select

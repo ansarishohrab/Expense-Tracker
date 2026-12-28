@@ -1,5 +1,5 @@
 import React from 'react';
-import { IndianRupee, Plus, RefreshCw, LogOut, Mail } from 'lucide-react';
+import { IndianRupee, RefreshCw, LogOut, Mail } from 'lucide-react';
 import { User } from 'firebase/auth';
 
 interface HeaderProps {
@@ -7,7 +7,6 @@ interface HeaderProps {
   currentUser: User | null;
   onSignIn: () => void;
   onSignOut: () => void;
-  onOpenAddModal: () => void;
   onRefresh: () => void;
 }
 
@@ -16,12 +15,11 @@ export const Header: React.FC<HeaderProps> = ({
   currentUser,
   onSignIn,
   onSignOut,
-  onOpenAddModal,
   onRefresh,
 }) => {
   return (
     <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-30">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="max-w-3xl lg:max-w-4xl xl:max-w-[60rem] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-xs">
             <IndianRupee className="w-5 h-5 text-emerald-400" />
@@ -77,16 +75,6 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </div>
 
-              <button
-                id="header-add-expense-btn"
-                type="button"
-                onClick={onOpenAddModal}
-                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white bg-slate-900 hover:bg-slate-800 active:bg-slate-950 rounded-xl shadow-xs transition-colors"
-              >
-                <Plus className="w-4 h-4 text-emerald-400" />
-                <span className="hidden sm:inline">Add Expense</span>
-                <span className="sm:hidden">Add</span>
-              </button>
             </>
           ) : (
             <button

@@ -218,9 +218,9 @@ export async function signInWithEmail(email: string, password: string): Promise<
     } else if (code === 'auth/network-request-failed') {
       throw new Error('Network connection error. Please check your internet connection.');
     } else if (code === 'auth/operation-not-allowed') {
-      throw new Error('Email/Password provider is not enabled in Firebase Console. Please enable Email/Password under Authentication → Sign-in method.');
+      throw new Error('Email sign-in is not available right now. Please try again later.');
     }
-    throw new Error(err?.message || 'Failed to sign in with email and password.');
+    throw new Error('Could not sign in. Please check your details and try again.');
   }
 }
 
@@ -248,9 +248,9 @@ export async function signUpWithEmail(email: string, password: string, displayNa
     } else if (code === 'auth/invalid-email') {
       throw new Error('Please enter a valid email address.');
     } else if (code === 'auth/operation-not-allowed') {
-      throw new Error('Email/Password provider is not enabled in Firebase Console. Please enable Email/Password under Authentication → Sign-in method.');
+      throw new Error('Email sign-in is not available right now. Please try again later.');
     }
-    throw new Error(err?.message || 'Failed to create account.');
+    throw new Error('Could not create your account. Please try again.');
   }
 }
 
