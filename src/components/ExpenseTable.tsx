@@ -3,6 +3,7 @@ import { ExpenseItem, SortConfig, FilterConfig } from '../types';
 import { formatINR } from '../utils/currency';
 import { formatDisplayDate, extractYearMonth, formatLocalDateYMD, formatTime } from '../utils/date';
 import { CategoryBadge } from './CategoryBadge';
+import { buildExpensesCsv } from '../utils/csv';
 import {
   Search,
   ArrowUpDown,
@@ -127,15 +128,15 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
         } else if (filters.dateRange === 'this_week') {
           const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
           const weekAgoStr = formatLocalDateYMD(weekAgo);
-          if (item.date < weekAgoStr) return false;
+          if (item.date < weekAgoStr || item.date > todayStr) return false;
         } else if (filters.dateRange === 'this_month') {
           const ym = extractYearMonth(item.date);
-          if (!ym || ym.year !== currYear || ym.month !== currMonth) {
+          if (!ym || ym.year !== currYear || ym.month !== currMonth || item.date > todayStr) {
             return false;
           }
         } else if (filters.dateRange === 'this_year') {
           const ym = extractYearMonth(item.date);
-          if (!ym || ym.year !== currYear) {
+          if (!ym || ym.year !== currYear || item.date > todayStr) {
             return false;
           }
         }
@@ -164,12 +165,16 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
     return list;
   }, [filteredExpenses, sort]);
 
-  // Pagination
+  // Pagination (clamped so deleting/filtering the last page never shows an empty page)
   const totalPages = Math.max(1, Math.ceil(sortedExpenses.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
   const paginatedExpenses = useMemo(() => {
-    const start = (page - 1) * pageSize;
+    const start = (safePage - 1) * pageSize;
     return sortedExpenses.slice(start, start + pageSize);
-  }, [sortedExpenses, page, pageSize]);
+  }, [sortedExpenses, safePage, pageSize]);
 
   // Handle Sort Click
   const handleSort = (key: SortConfig['key']) => {
@@ -181,28 +186,21 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
     });
   };
 
-  // CSV Export
+  // CSV Export (Blob download: titles with #, ? etc. cannot break the file;
+  // formula-looking cells are neutralised in buildExpensesCsv)
   const handleExportCSV = () => {
     if (sortedExpenses.length === 0) return;
-    const headers = ['Doc ID', 'Date', 'Description', 'Category', 'Payment Method', 'Amount (INR)', 'Notes'];
-    const rows = sortedExpenses.map((exp) => [
-      `"${exp.id}"`,
-      `"${exp.date}"`,
-      `"${exp.title.replace(/"/g, '""')}"`,
-      `"${exp.category.replace(/"/g, '""')}"`,
-      `"${(exp.paymentMethod || '').replace(/"/g, '""')}"`,
-      exp.amount.toFixed(2),
-      `"${(exp.notes || '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob(['\uFEFF' + buildExpensesCsv(sortedExpenses)], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `firestore_expenses_inr_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Selection toggle
@@ -252,6 +250,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="search-expenses-input"
+              aria-label="Search expenses"
               type="text"
               value={filters.search}
               onChange={(e) => {
@@ -324,6 +323,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
           {/* Category Dropdown */}
           <select
             id="filter-category-select"
+            aria-label="Filter by category"
             value={filters.category}
             onChange={(e) => {
               setFilters((prev) => ({ ...prev, category: e.target.value }));
@@ -342,6 +342,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
           {/* Payment Method Dropdown */}
           <select
             id="filter-payment-select"
+            aria-label="Filter by payment method"
             value={filters.paymentMethod}
             onChange={(e) => {
               setFilters((prev) => ({ ...prev, paymentMethod: e.target.value }));
@@ -360,6 +361,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
           {/* Date Range Dropdown */}
           <select
             id="filter-date-select"
+            aria-label="Filter by date range"
             value={filters.dateRange}
             onChange={(e) => {
               setFilters((prev) => ({ ...prev, dateRange: e.target.value as any }));
@@ -687,11 +689,11 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
           <span>
             Showing{' '}
             <strong className="text-slate-800">
-              {sortedExpenses.length === 0 ? 0 : (page - 1) * pageSize + 1}
+              {sortedExpenses.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
             </strong>{' '}
             to{' '}
             <strong className="text-slate-800">
-              {Math.min(page * pageSize, sortedExpenses.length)}
+              {Math.min(safePage * pageSize, sortedExpenses.length)}
             </strong>{' '}
             of <strong className="text-slate-800">{sortedExpenses.length}</strong> records
           </span>
@@ -703,6 +705,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
             <span>Rows:</span>
             <select
               id="page-size-select"
+              aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
@@ -723,7 +726,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
           <button
             id="prev-page-btn"
             type="button"
-            disabled={page <= 1}
+            disabled={safePage <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors"
             title="Previous page"
@@ -731,12 +734,12 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
             <ChevronLeft className="w-4 h-4" />
           </button>
           <span className="text-xs font-medium text-slate-700">
-            Page {page} of {totalPages}
+            Page {safePage} of {totalPages}
           </span>
           <button
             id="next-page-btn"
             type="button"
-            disabled={page >= totalPages}
+            disabled={safePage >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors"
             title="Next page"

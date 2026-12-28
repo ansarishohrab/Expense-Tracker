@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ExpenseItem, ExpenseCategory } from '../types';
 import { formatLocalDateYMD, parseDateToYMD } from '../utils/date';
+import { PAYMENT_METHODS, validateExpenseInput, MAX_TITLE_LENGTH, MAX_NOTES_LENGTH, MAX_AMOUNT } from '../utils/validation';
+import { useModalA11y } from './useModalA11y';
 import { IndianRupee, X, Save, AlertCircle } from 'lucide-react';
 
 interface AddExpenseModalProps {
@@ -33,18 +35,6 @@ const CATEGORIES: ExpenseCategory[] = [
   'Others',
 ];
 
-const PAYMENT_METHODS = [
-  'UPI / PhonePe',
-  'UPI / Google Pay',
-  'UPI / Paytm',
-  'Credit Card',
-  'Debit Card',
-  'Net Banking',
-  'Cash',
-  'Auto Debit (ECS)',
-  'Other',
-];
-
 export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   isOpen,
   onClose,
@@ -60,6 +50,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   useEffect(() => {
     if (editingExpense) {
@@ -87,12 +78,16 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     setError(null);
 
     const parsedAmount = parseFloat(amount);
-    if (!title.trim()) {
-      setError('Please provide a title or merchant for this expense.');
-      return;
-    }
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setError('Please enter a valid amount greater than ₹0.');
+    const validationError = validateExpenseInput({
+      title,
+      amount: parsedAmount,
+      category,
+      date,
+      paymentMethod,
+      notes,
+    });
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -119,15 +114,23 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     <div
       id="add-expense-modal-backdrop"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
     >
       <div
+        ref={dialogRef}
         id="add-expense-modal-content"
-        className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-expense-modal-title"
+        tabIndex={-1}
+        className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden outline-none max-h-[92vh] overflow-y-auto"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 id="add-expense-modal-title" className="text-base font-semibold text-slate-900">
               {editingExpense ? 'Edit Expense Record' : 'Record New Expense'}
             </h3>
             <p className="text-xs text-slate-500">
@@ -155,7 +158,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
           {/* Amount Field with INR Rupee Prefix */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+            <label htmlFor="expense-amount-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
               Amount (INR) <span className="text-red-500">*</span>
             </label>
             <div className="relative rounded-lg shadow-xs">
@@ -167,6 +170,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 type="number"
                 step="0.01"
                 min="0.01"
+                max={MAX_AMOUNT}
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -181,13 +185,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
           {/* Title / Description */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+            <label htmlFor="expense-title-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
               Description / Title <span className="text-red-500">*</span>
             </label>
             <input
               id="expense-title-input"
               type="text"
               required
+              maxLength={MAX_TITLE_LENGTH}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Swiggy, Groceries, Electricity bill"
@@ -198,7 +203,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
           {/* Category & Date Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+              <label htmlFor="expense-category-select" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Category
               </label>
               <select
@@ -207,6 +212,9 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 onChange={(e) => setCategory(e.target.value)}
                 className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 bg-white"
               >
+                {!(CATEGORIES as string[]).includes(category) && category && (
+                  <option value={category}>{category}</option>
+                )}
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
@@ -216,13 +224,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+              <label htmlFor="expense-date-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Date
               </label>
               <input
                 id="expense-date-input"
                 type="date"
                 required
+                max={formatLocalDateYMD(new Date())}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 bg-white"
@@ -232,7 +241,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
           {/* Payment Method */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+            <label htmlFor="expense-payment-method-select" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
               Payment Method
             </label>
             <select
@@ -241,6 +250,9 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               onChange={(e) => setPaymentMethod(e.target.value)}
               className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 bg-white"
             >
+              {!PAYMENT_METHODS.includes(paymentMethod) && paymentMethod && (
+                <option value={paymentMethod}>{paymentMethod}</option>
+              )}
               {PAYMENT_METHODS.map((pm) => (
                 <option key={pm} value={pm}>
                   {pm}
@@ -251,12 +263,13 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+            <label htmlFor="expense-notes-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
               Notes (Optional)
             </label>
             <textarea
               id="expense-notes-input"
               rows={2}
+              maxLength={MAX_NOTES_LENGTH}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add optional comments or invoice number..."

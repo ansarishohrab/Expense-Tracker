@@ -75,6 +75,19 @@ export default defineConfig(() => {
       aistudioMediaPlugin(),
     ],
 
+    build: {
+      rollupOptions: {
+        output: {
+          // Split heavy vendors out of the app chunk (was one ~983 kB bundle)
+          manualChunks: {
+            'firebase-app': ['firebase/app'],
+            'firebase-auth': ['firebase/auth'],
+            'firebase-firestore': ['firebase/firestore'],
+            react: ['react', 'react-dom'],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

@@ -1,12 +1,61 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Requires request.auth != null AND ownerId == request.auth.uid
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(data) {
+      return signedIn() && data.ownerId == request.auth.uid;
+    }
+
+    // Field validation for expense documents. Limits mirror
+    // src/utils/validation.ts (MAX_TITLE_LENGTH, MAX_NOTES_LENGTH, MAX_AMOUNT).
+    function validExpense(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'amount', 'category', 'date', 'paymentMethod'])
+        && data.ownerId is string
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 120
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 10000000
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 60
+        && data.date is string
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.paymentMethod is string
+        && data.paymentMethod.size() <= 60
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && (!('currency' in data) || data.currency == 'INR')
+        && (!('createdAt' in data) || data.createdAt is timestamp || data.createdAt is string) // string allowed for legacy docs
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // The app's only collection. Owner-isolated, validated writes.
+    // NOTE: this file only takes effect after deploying it, e.g.
+    //   firebase deploy --only firestore:rules
+    match /transactions/{docId} {
+      allow read, delete: if isOwner(resource.data);
+      allow create: if isOwner(request.resource.data)
+        && validExpense(request.resource.data);
+      allow update: if isOwner(resource.data)
+        && validExpense(request.resource.data)
+        // ownerId can never change (no transferring docs to another user)
+        && request.resource.data.ownerId == resource.data.ownerId
+        // createdAt, once set, can never change
+        && (!('createdAt' in resource.data)
+            || request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    // Any other collection keeps the previous owner-only behaviour.
     match /{collectionName}/{docId} {
-      allow read, update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if collectionName != 'transactions'
+        && isOwner(resource.data);
+      allow create: if collectionName != 'transactions'
+        && isOwner(request.resource.data);
     }
   }
 }
-
-

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { ExpenseItem } from './types';
 import {
   subscribeToExpenses,
@@ -13,11 +13,27 @@ import {
 import { User } from 'firebase/auth';
 import { Header } from './components/Header';
 import { StatsSummary } from './components/StatsSummary';
-import { ExpenseTable } from './components/ExpenseTable';
-import { MonthlyTransactionWidget } from './components/MonthlyTransactionWidget';
-import { AddExpenseModal } from './components/AddExpenseModal';
-import { RawDocModal } from './components/RawDocModal';
-import { AuthModal } from './components/AuthModal';
+import { ConfirmDialog } from './components/ConfirmDialog';
+
+// Lazy-loaded so the initial bundle stays small; these render after sign-in
+// or only when a modal opens.
+const ExpenseTable = lazy(() =>
+  import('./components/ExpenseTable').then((m) => ({ default: m.ExpenseTable })),
+);
+const MonthlyTransactionWidget = lazy(() =>
+  import('./components/MonthlyTransactionWidget').then((m) => ({
+    default: m.MonthlyTransactionWidget,
+  })),
+);
+const AddExpenseModal = lazy(() =>
+  import('./components/AddExpenseModal').then((m) => ({ default: m.AddExpenseModal })),
+);
+const RawDocModal = lazy(() =>
+  import('./components/RawDocModal').then((m) => ({ default: m.RawDocModal })),
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
+);
 import { formatINR } from './utils/currency';
 import {
   AlertTriangle,
@@ -47,6 +63,9 @@ export default function App() {
   const [inspectItem, setInspectItem] = useState<ExpenseItem | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [seeding, setSeeding] = useState<boolean>(false);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
+  const [refreshKey, setRefreshKey] = useState<number>(0);
   const [tableSearchFilter, setTableSearchFilter] = useState<string>('');
 
   // Floating Toast notification
@@ -84,14 +103,17 @@ export default function App() {
   };
 
   // 2. Query transactions using: where("ownerId", "==", currentUser.uid)
-  const connectToFirestore = useCallback(() => {
-    if (authLoading) return () => {};
+  // Exactly one Firestore subscription at a time: the effect cleanup
+  // unsubscribes before any re-subscribe (user change or manual refresh),
+  // so Refresh can never leak duplicate listeners.
+  useEffect(() => {
+    if (authLoading) return;
 
     if (!currentUser) {
       setExpenses([]);
       setLoading(false);
       setError(null);
-      return () => {};
+      return;
     }
 
     setLoading(true);
@@ -113,14 +135,11 @@ export default function App() {
     );
 
     return unsubscribe;
-  }, [authLoading, currentUser, collectionName]);
+  }, [authLoading, currentUser, collectionName, refreshKey]);
 
-  useEffect(() => {
-    const unsub = connectToFirestore();
-    return () => {
-      unsub();
-    };
-  }, [connectToFirestore]);
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((key) => key + 1);
+  }, []);
 
 
   // Add or Edit save handler
@@ -135,7 +154,7 @@ export default function App() {
     if (!currentUser) {
       setIsAuthModalOpen(true);
       showToast('Please sign in to save transactions', 'error');
-      return;
+      throw new Error('Please sign in to save transactions. Your entries are kept in the form.');
     }
 
     try {
@@ -149,25 +168,35 @@ export default function App() {
       }
     } catch (err: any) {
       showToast(`Operation failed: ${err.message}`, 'error');
+      // Rethrow so AddExpenseModal keeps the form open instead of
+      // closing and losing the user's entries.
+      throw err;
     }
   };
 
-  // Delete handler
-  const handleDeleteExpense = async (id: string, title: string) => {
+  // Delete handler (styled confirm dialog, not window.confirm)
+  const handleDeleteExpense = (id: string, title: string) => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
       showToast('Please sign in to delete transactions', 'error');
       return;
     }
+    setPendingDelete({ id, title });
+  };
 
-    if (window.confirm(`Are you sure you want to delete "${title}" from Firestore?`)) {
-      try {
-        await deleteExpenseDoc(collectionName, id);
-        showToast(`Deleted "${title}" from Firestore`, 'info');
-      } catch (err: any) {
-        console.error('Failed to delete expense:', err);
-        showToast(`Failed to delete: ${err.message}`, 'error');
-      }
+  const confirmDeleteExpense = async () => {
+    if (!pendingDelete) return;
+    const { id, title } = pendingDelete;
+    try {
+      setDeleting(true);
+      await deleteExpenseDoc(collectionName, id);
+      showToast(`Deleted "${title}" from Firestore`, 'info');
+      setPendingDelete(null);
+    } catch (err: any) {
+      console.error('Failed to delete expense:', err);
+      showToast(`Failed to delete: ${err.message}`, 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -207,7 +236,7 @@ export default function App() {
           setEditingExpense(null);
           setIsAddModalOpen(true);
         }}
-        onRefresh={() => connectToFirestore()}
+        onRefresh={handleRefresh}
       />
 
       {/* Main Content Area */}
@@ -258,7 +287,7 @@ export default function App() {
                   <div className="mt-2.5 flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => connectToFirestore()}
+                      onClick={handleRefresh}
                       className="px-3 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-xs font-medium text-amber-900 transition-colors"
                     >
                       Retry Connection
@@ -290,7 +319,7 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => connectToFirestore()}
+                  onClick={handleRefresh}
                   disabled={loading}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200"
                   title="Reload transactions from Firestore using createdAt dates"
@@ -345,6 +374,7 @@ export default function App() {
             <StatsSummary expenses={expenses} filteredExpenses={expenses} />
 
             {/* Monthly Transaction Widget */}
+            <Suspense fallback={null}>
             <MonthlyTransactionWidget
               expenses={expenses}
               onSelectMonthFilter={(yearMonth) => {
@@ -361,7 +391,10 @@ export default function App() {
               }}
             />
 
+            </Suspense>
+
             {/* The Well-Designed Data Table */}
+            <Suspense fallback={null}>
             <ExpenseTable
               expenses={expenses}
               loading={loading}
@@ -381,6 +414,7 @@ export default function App() {
               onSeedSampleData={handleSeedSampleData}
               seeding={seeding}
             />
+            </Suspense>
           </>
         )}
       </main>
@@ -414,6 +448,7 @@ export default function App() {
       )}
 
       {/* Add / Edit Modal */}
+      <Suspense fallback={null}>
       <AddExpenseModal
         isOpen={isAddModalOpen}
         onClose={() => {
@@ -425,7 +460,10 @@ export default function App() {
         collectionName={collectionName}
       />
 
+      </Suspense>
+
       {/* Raw Firestore Document Inspector */}
+      <Suspense fallback={null}>
       <RawDocModal
         item={inspectItem}
         onClose={() => setInspectItem(null)}
@@ -433,7 +471,25 @@ export default function App() {
       />
 
 
+      </Suspense>
+
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title="Delete expense?"
+        message={
+          pendingDelete
+            ? `Are you sure you want to delete "${pendingDelete.title}" from Firestore? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete"
+        busy={deleting}
+        onConfirm={confirmDeleteExpense}
+        onCancel={() => setPendingDelete(null)}
+      />
+
       {/* Email & Password Auth Modal */}
+      <Suspense fallback={null}>
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
@@ -446,6 +502,7 @@ export default function App() {
           );
         }}
       />
+      </Suspense>
     </div>
   );
 }
