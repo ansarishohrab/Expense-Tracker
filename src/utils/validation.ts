@@ -5,10 +5,11 @@ export const MAX_TITLE_LENGTH = 120;
 export const MAX_NOTES_LENGTH = 500;
 export const MAX_AMOUNT = 10_000_000; // ₹1 crore
 
+// Note: legacy records may still carry "UPI / GPay"; the form and filters
+// add such values back as extra options so old data stays editable/filterable.
 export const PAYMENT_METHODS = [
   'UPI / PhonePe',
   'UPI / Google Pay',
-  'UPI / GPay',
   'UPI / Paytm',
   'Amazon Pay / UPI',
   'Credit Card',

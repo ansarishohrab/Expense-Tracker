@@ -670,7 +670,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         amount: 500,
         category: 'Travel & Transport',
         date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 2)),
-        paymentMethod: 'UPI / GPay',
+        paymentMethod: 'UPI / Google Pay',
         notes: 'Commute balance refill',
       },
       {

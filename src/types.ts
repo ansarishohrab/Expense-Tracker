@@ -25,11 +25,6 @@ export type ExpenseCategory =
   | 'Office & Work'
   | 'Others';
 
-export interface SortConfig {
-  key: 'date' | 'amount' | 'title' | 'category';
-  direction: 'asc' | 'desc';
-}
-
 export interface FilterConfig {
   search: string;
   category: string;

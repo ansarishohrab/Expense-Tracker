@@ -4,9 +4,11 @@ Personal expense tracker in Indian Rupees (₹) with real-time cloud sync.
 Sign in with email/password and your transactions are stored per-user in
 Firestore (`ownerId == your UID`), so nobody else can see them.
 
-Features: add/edit/delete expenses, categories and payment methods,
-search + category/payment/date filters, sorting, pagination, monthly
-summary widget, stats, and CSV export.
+Features: a simple home screen with this month's total up front and a
+date-grouped expense list (Today / Yesterday / date), add/edit/delete
+expenses, categories and payment methods, and search + category/payment/
+date filters, sorting and CSV export tucked behind a "Search & filters"
+toggle.
 
 ## Stack
 

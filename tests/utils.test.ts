@@ -65,9 +65,11 @@ test('validateExpenseInput rejects bad amounts, future dates, long text', () => 
   assert.match(validateExpenseInput({ ...base, title: '  ' }, '2026-12-28')!, /title/);
 });
 
-test('seed payment methods are selectable in the form', () => {
-  assert.ok(PAYMENT_METHODS.includes('UPI / GPay'));
+test('seed payment methods are selectable, without the GPay duplicate', () => {
+  assert.ok(PAYMENT_METHODS.includes('UPI / Google Pay'));
   assert.ok(PAYMENT_METHODS.includes('Amazon Pay / UPI'));
+  assert.ok(!PAYMENT_METHODS.includes('UPI / GPay'));
+  assert.equal(new Set(PAYMENT_METHODS).size, PAYMENT_METHODS.length);
 });
 
 test('date parsing handles YMD and Indian DMY without timezone slip', () => {
@@ -105,4 +107,25 @@ test('pluralize uses singular for 1', () => {
 test('shared category list covers the form categories', () => {
   assert.ok(CATEGORIES.includes('Food & Dining'));
   assert.equal(CATEGORIES.length, 12);
+});
+
+
+import { groupExpensesByDate, dateGroupLabel } from '../src/utils/grouping';
+
+test('expenses group by date with Today/Yesterday labels and totals', () => {
+  const today = new Date(2026, 11, 28, 12, 0);
+  const items: ExpenseItem[] = [
+    { id: '1', title: 'Chai', amount: 60, category: 'Food & Dining', date: '2026-12-28' },
+    { id: '2', title: 'Metro', amount: 120, category: 'Travel & Transport', date: '2026-12-28' },
+    { id: '3', title: 'Groceries', amount: 500, category: 'Groceries', date: '2026-12-27' },
+    { id: '4', title: 'Bill', amount: 900, category: 'Bills & Utilities', date: '2026-12-20' },
+  ];
+  const groups = groupExpensesByDate(items, today);
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].label, 'Today');
+  assert.equal(groups[0].total, 180);
+  assert.equal(groups[0].items.length, 2);
+  assert.equal(groups[1].label, 'Yesterday');
+  assert.equal(groups[2].label, '20 Dec 2026');
+  assert.equal(dateGroupLabel('2026-12-28', today), 'Today');
 });
