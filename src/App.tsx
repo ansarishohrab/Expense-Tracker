@@ -254,10 +254,7 @@ export default function App() {
             <div className="space-y-2">
               <h2 className="text-lg font-bold text-slate-900 tracking-tight">Authentication Required</h2>
               <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
-                Your Firestore security rules enforce strict user-isolated privacy:
-                <code className="block mt-1 font-mono text-[11px] bg-slate-100 text-slate-800 px-2.5 py-1 rounded-md border border-slate-200">
-                  request.auth != null &amp;&amp; ownerId == request.auth.uid
-                </code>
+                Your expenses are private to your account — only you can see or manage them after signing in.
               </p>
               <p className="text-xs text-slate-500">
                 Please sign in with your Email and Password to view or manage your transactions.
@@ -309,10 +306,10 @@ export default function App() {
                 </span>
                 <span
                   className="hidden sm:inline-flex items-center gap-1 font-mono text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
-                  title={`Filtered by where("ownerId", "==", "${currentUser.uid}")`}
+                  title="Only your own expenses are shown"
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  ownerId == {currentUser.uid.slice(0, 8)}...
+                  Your data only
                 </span>
               </div>
 
@@ -340,11 +337,10 @@ export default function App() {
                 <div className="space-y-1 max-w-2xl">
                   <div className="flex items-center gap-1.5 font-semibold text-indigo-900">
                     <Sparkles className="w-4 h-4 text-indigo-600" />
-                    <span>User Isolation Active (where ownerId == currentUser.uid)</span>
+                    <span>Your expenses are private</span>
                   </div>
                   <p className="text-indigo-800/90 leading-relaxed">
-                    Firestore security rules require <code className="bg-indigo-100/80 px-1 py-0.5 rounded text-indigo-900 font-mono">ownerId == request.auth.uid</code>.
-                    Any prior documents in <span className="font-mono font-medium">{collectionName}</span> that lacked an <code className="font-mono">ownerId</code> field are securely restricted. All transactions created now will automatically include your account UID (<code className="font-mono text-[11px]">{currentUser.uid}</code>).
+                    Only expenses saved from your account appear here. Add your first expense, or load sample records to see how the tracker looks.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

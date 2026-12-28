@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ExpenseItem, ExpenseCategory } from '../types';
+import { ExpenseItem } from '../types';
 import { formatLocalDateYMD, parseDateToYMD } from '../utils/date';
-import { PAYMENT_METHODS, validateExpenseInput, MAX_TITLE_LENGTH, MAX_NOTES_LENGTH, MAX_AMOUNT } from '../utils/validation';
+import { CATEGORIES, PAYMENT_METHODS, validateExpenseFields, ExpenseFieldErrors, MAX_TITLE_LENGTH, MAX_NOTES_LENGTH, MAX_AMOUNT } from '../utils/validation';
 import { useModalA11y } from './useModalA11y';
 import { IndianRupee, X, Save, AlertCircle } from 'lucide-react';
 
@@ -20,20 +20,6 @@ interface AddExpenseModalProps {
   collectionName: string;
 }
 
-const CATEGORIES: ExpenseCategory[] = [
-  'Food & Dining',
-  'Groceries',
-  'Shopping',
-  'Bills & Utilities',
-  'Travel & Transport',
-  'Entertainment',
-  'Healthcare',
-  'Education',
-  'Investments',
-  'Personal Care',
-  'Office & Work',
-  'Others',
-];
 
 export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   isOpen,
@@ -50,6 +36,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ExpenseFieldErrors>({});
   const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   useEffect(() => {
@@ -69,6 +56,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       setNotes('');
     }
     setError(null);
+    setFieldErrors({});
   }, [editingExpense, isOpen]);
 
   if (!isOpen) return null;
@@ -78,7 +66,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     setError(null);
 
     const parsedAmount = parseFloat(amount);
-    const validationError = validateExpenseInput({
+    const errors = validateExpenseFields({
       title,
       amount: parsedAmount,
       category,
@@ -86,8 +74,11 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       paymentMethod,
       notes,
     });
-    if (validationError) {
-      setError(validationError);
+    setFieldErrors(errors);
+    const firstInvalid = (['amount', 'title', 'date', 'notes'] as const).find((f) => errors[f]);
+    if (firstInvalid) {
+      setError('Please fix the highlighted fields below.');
+      document.getElementById(`expense-${firstInvalid}-input`)?.focus();
       return;
     }
 
@@ -148,7 +139,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -173,14 +164,20 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 max={MAX_AMOUNT}
                 required
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                aria-invalid={!!fieldErrors.amount}
+                aria-describedby={fieldErrors.amount ? 'expense-amount-error' : undefined}
+                onChange={(e) => { setAmount(e.target.value); setFieldErrors((p) => ({ ...p, amount: undefined })); }}
                 placeholder="0.00"
                 className="block w-full rounded-lg border border-slate-300 pl-8 pr-4 py-2.5 text-lg font-bold font-mono text-slate-900 placeholder:text-slate-300 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 transition-colors"
               />
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Amount will be saved and displayed in Indian Rupees (₹).
-            </p>
+            {fieldErrors.amount ? (
+              <p id="expense-amount-error" role="alert" className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.amount}</p>
+            ) : (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Amount will be saved and displayed in Indian Rupees (₹).
+              </p>
+            )}
           </div>
 
           {/* Title / Description */}
@@ -194,10 +191,15 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               required
               maxLength={MAX_TITLE_LENGTH}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              aria-invalid={!!fieldErrors.title}
+              aria-describedby={fieldErrors.title ? 'expense-title-error' : undefined}
+              onChange={(e) => { setTitle(e.target.value); setFieldErrors((p) => ({ ...p, title: undefined })); }}
               placeholder="e.g. Swiggy, Groceries, Electricity bill"
               className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800"
             />
+            {fieldErrors.title && (
+              <p id="expense-title-error" role="alert" className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.title}</p>
+            )}
           </div>
 
           {/* Category & Date Grid */}
@@ -212,7 +214,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 onChange={(e) => setCategory(e.target.value)}
                 className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 bg-white"
               >
-                {!(CATEGORIES as string[]).includes(category) && category && (
+                {!(CATEGORIES as readonly string[]).includes(category) && category && (
                   <option value={category}>{category}</option>
                 )}
                 {CATEGORIES.map((cat) => (
@@ -223,7 +225,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="expense-date-input" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Date
               </label>
@@ -233,9 +235,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 required
                 max={formatLocalDateYMD(new Date())}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 bg-white"
+                aria-invalid={!!fieldErrors.date}
+                aria-describedby={fieldErrors.date ? 'expense-date-error' : undefined}
+                onChange={(e) => { setDate(e.target.value); setFieldErrors((p) => ({ ...p, date: undefined })); }}
+                className="block w-full min-w-0 box-border rounded-lg border border-slate-300 px-2 sm:px-3 py-2 text-sm text-slate-900 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800 bg-white"
               />
+              {fieldErrors.date && (
+                <p id="expense-date-error" role="alert" className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.date}</p>
+              )}
             </div>
           </div>
 
@@ -271,10 +278,15 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               rows={2}
               maxLength={MAX_NOTES_LENGTH}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              aria-invalid={!!fieldErrors.notes}
+              aria-describedby={fieldErrors.notes ? 'expense-notes-error' : undefined}
+              onChange={(e) => { setNotes(e.target.value); setFieldErrors((p) => ({ ...p, notes: undefined })); }}
               placeholder="Add optional comments or invoice number..."
               className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-800"
             />
+            {fieldErrors.notes && (
+              <p id="expense-notes-error" role="alert" className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.notes}</p>
+            )}
           </div>
 
           {/* Footer Actions */}

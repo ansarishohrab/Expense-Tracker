@@ -75,3 +75,34 @@ test('date parsing handles YMD and Indian DMY without timezone slip', () => {
   assert.equal(parseDateToYMD('28/12/2026'), '2026-12-28');
   assert.equal(formatLocalDateYMD(new Date(2026, 11, 28, 23, 59)), '2026-12-28');
 });
+
+import { validateExpenseFields, CATEGORIES } from '../src/utils/validation';
+import { pluralize } from '../src/utils/plural';
+
+test('per-field validation gives a message for each invalid field', () => {
+  const errors = validateExpenseFields(
+    { title: ' ', amount: 0, category: 'Others', date: '2026-12-29', paymentMethod: 'Cash', notes: '' },
+    '2026-12-28',
+  );
+  assert.match(errors.title!, /title/);
+  assert.match(errors.amount!, /greater than ₹0/);
+  assert.match(errors.date!, /cannot be in the future/);
+  const neg = validateExpenseFields(
+    { title: 'Chai', amount: -5, category: 'Others', date: '2026-12-28', paymentMethod: 'Cash' },
+    '2026-12-28',
+  );
+  assert.match(neg.amount!, /greater than ₹0/);
+  assert.equal(neg.title, undefined);
+});
+
+test('pluralize uses singular for 1', () => {
+  assert.equal(pluralize(1, 'transaction'), '1 transaction');
+  assert.equal(pluralize(2, 'transaction'), '2 transactions');
+  assert.equal(pluralize(0, 'record'), '0 records');
+  assert.equal(pluralize(1, 'record'), '1 record');
+});
+
+test('shared category list covers the form categories', () => {
+  assert.ok(CATEGORIES.includes('Food & Dining'));
+  assert.equal(CATEGORIES.length, 12);
+});
