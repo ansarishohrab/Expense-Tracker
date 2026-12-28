@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Utensils,
   ShoppingCart,
@@ -13,10 +12,6 @@ import {
   Briefcase,
   Tag,
 } from 'lucide-react';
-
-interface CategoryBadgeProps {
-  category: string;
-}
 
 export function getCategoryMeta(category: string) {
   const norm = (category || '').toLowerCase();
@@ -129,18 +124,3 @@ export function getCategoryMeta(category: string) {
     label: category || 'General',
   };
 }
-
-export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ category }) => {
-  const meta = getCategoryMeta(category);
-  const Icon = meta.icon;
-
-  return (
-    <span
-      id={`cat-badge-${category.replace(/\s+/g, '-').toLowerCase()}`}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.bg} ${meta.text} ${meta.border} transition-colors`}
-    >
-      <Icon className="w-3.5 h-3.5 shrink-0" />
-      <span className="truncate max-w-[130px]">{meta.label}</span>
-    </span>
-  );
-};

@@ -6,7 +6,6 @@ import {
   updateExpenseDoc,
   deleteExpenseDoc,
   seedSampleIndianExpenses,
-  getActiveFirebaseConfig,
   onAuthChanged,
   signOutCurrentUser,
 } from './firebase';
@@ -17,19 +16,11 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 
 // Lazy-loaded so the initial bundle stays small; these render after sign-in
 // or only when a modal opens.
-const ExpenseTable = lazy(() =>
-  import('./components/ExpenseTable').then((m) => ({ default: m.ExpenseTable })),
-);
-const MonthlyTransactionWidget = lazy(() =>
-  import('./components/MonthlyTransactionWidget').then((m) => ({
-    default: m.MonthlyTransactionWidget,
-  })),
+const ExpenseList = lazy(() =>
+  import('./components/ExpenseList').then((m) => ({ default: m.ExpenseList })),
 );
 const AddExpenseModal = lazy(() =>
   import('./components/AddExpenseModal').then((m) => ({ default: m.AddExpenseModal })),
-);
-const RawDocModal = lazy(() =>
-  import('./components/RawDocModal').then((m) => ({ default: m.RawDocModal })),
 );
 const AuthModal = lazy(() =>
   import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
@@ -37,16 +28,11 @@ const AuthModal = lazy(() =>
 import { formatINR } from './utils/currency';
 import {
   AlertTriangle,
-  Database,
   CheckCircle2,
-  Sparkles,
   Info,
   X,
   Lock,
   Mail,
-  ShieldCheck,
-  Plus,
-  RefreshCw,
 } from 'lucide-react';
 
 export default function App() {
@@ -60,13 +46,11 @@ export default function App() {
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
-  const [inspectItem, setInspectItem] = useState<ExpenseItem | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [seeding, setSeeding] = useState<boolean>(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [refreshKey, setRefreshKey] = useState<number>(0);
-  const [tableSearchFilter, setTableSearchFilter] = useState<string>('');
 
   // Floating Toast notification
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
@@ -160,11 +144,11 @@ export default function App() {
     try {
       if (editingExpense) {
         await updateExpenseDoc(collectionName, editingExpense.id, data);
-        showToast(`Updated "${data.title}" (${formatINR(data.amount)}) in Firestore`, 'success');
+        showToast(`Updated "${data.title}" (${formatINR(data.amount)})`, 'success');
         setEditingExpense(null);
       } else {
         await addExpenseDoc(collectionName, data);
-        showToast(`Added "${data.title}" (${formatINR(data.amount)}) to "${collectionName}"`, 'success');
+        showToast(`Added "${data.title}" (${formatINR(data.amount)})`, 'success');
       }
     } catch (err: any) {
       showToast(`Operation failed: ${err.message}`, 'error');
@@ -190,7 +174,7 @@ export default function App() {
     try {
       setDeleting(true);
       await deleteExpenseDoc(collectionName, id);
-      showToast(`Deleted "${title}" from Firestore`, 'info');
+      showToast(`Deleted "${title}"`, 'info');
       setPendingDelete(null);
     } catch (err: any) {
       console.error('Failed to delete expense:', err);
@@ -211,7 +195,7 @@ export default function App() {
     try {
       setSeeding(true);
       const count = await seedSampleIndianExpenses(collectionName);
-      showToast(`Successfully seeded ${count} sample transactions for your account!`, 'success');
+      showToast(`Added ${count} sample expenses`, 'success');
     } catch (err: any) {
       console.error('Failed to seed:', err);
       showToast(`Seeding failed: ${err.message}`, 'error');
@@ -220,14 +204,10 @@ export default function App() {
     }
   };
 
-  const activeConfig = getActiveFirebaseConfig();
-
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
       {/* App Header */}
       <Header
-        projectId={activeConfig.projectId || 'Firebase'}
-        totalExpensesCount={expenses.length}
         loading={loading}
         currentUser={currentUser}
         onSignIn={handleSignIn}
@@ -240,11 +220,11 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
         {authLoading ? (
           <div className="flex flex-col items-center justify-center py-24 text-center space-y-3">
             <div className="w-8 h-8 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
-            <p className="text-xs font-medium text-slate-600">Verifying authentication session...</p>
+            <p className="text-sm font-medium text-slate-600">Loading...</p>
           </div>
         ) : !currentUser ? (
           <div className="rounded-2xl bg-white border border-slate-200 p-8 sm:p-10 text-center max-w-xl mx-auto shadow-xs space-y-5 my-8">
@@ -252,12 +232,9 @@ export default function App() {
               <Lock className="w-7 h-7" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-lg font-bold text-slate-900 tracking-tight">Authentication Required</h2>
-              <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
-                Your expenses are private to your account — only you can see or manage them after signing in.
-              </p>
-              <p className="text-xs text-slate-500">
-                Please sign in with your Email and Password to view or manage your transactions.
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Sign in to see your expenses</h2>
+              <p className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+                Your expenses are private to your account — only you can see them.
               </p>
             </div>
             <div>
@@ -268,7 +245,7 @@ export default function App() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 active:bg-slate-950 transition-colors shadow-xs"
               >
                 <Mail className="w-4 h-4 text-emerald-400" />
-                <span>Sign In with Email and Password</span>
+                <span>Sign In</span>
               </button>
             </div>
           </div>
@@ -279,7 +256,7 @@ export default function App() {
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-amber-900 text-sm flex items-start gap-3 shadow-xs">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="flex-1">
-                  <h3 className="font-semibold">Firestore Query Notice</h3>
+                  <h3 className="font-semibold">Could not load your expenses</h3>
                   <p className="text-xs text-amber-700 mt-1 leading-relaxed">{error}</p>
                   <div className="mt-2.5 flex items-center gap-2">
                     <button
@@ -287,129 +264,39 @@ export default function App() {
                       onClick={handleRefresh}
                       className="px-3 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-xs font-medium text-amber-900 transition-colors"
                     >
-                      Retry Connection
+                      Try again
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Database Quick Status Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 bg-white px-4 py-2.5 rounded-xl border border-slate-200/80 shadow-2xs">
-              <div className="flex items-center gap-2">
-                <Database className="w-4 h-4 text-emerald-600" />
-                <span>
-                  Querying collection:{' '}
-                  <span className="font-mono font-semibold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
-                    {collectionName}
-                  </span>
-                </span>
-                <span
-                  className="hidden sm:inline-flex items-center gap-1 font-mono text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
-                  title="Only your own expenses are shown"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Your data only
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  disabled={loading}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 transition-colors border border-slate-200"
-                  title="Reload transactions from Firestore using createdAt dates"
-                >
-                  <RefreshCw className={`w-3 h-3 text-slate-600 ${loading ? 'animate-spin' : ''}`} />
-                  <span>Refresh</span>
-                </button>
-                <div className="h-3 w-px bg-slate-200" />
-                <span className="text-slate-500">
-                  Currency standard: <strong className="text-slate-800">INR (₹)</strong>
-                </span>
-              </div>
-            </div>
-
-            {/* Empty Collection Guidance / Explanation Banner when zero transactions match */}
-            {!loading && !error && expenses.length === 0 && (
-              <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4 sm:p-5 text-indigo-950 text-xs shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1 max-w-2xl">
-                  <div className="flex items-center gap-1.5 font-semibold text-indigo-900">
-                    <Sparkles className="w-4 h-4 text-indigo-600" />
-                    <span>Your expenses are private</span>
-                  </div>
-                  <p className="text-indigo-800/90 leading-relaxed">
-                    Only expenses saved from your account appear here. Add your first expense, or load sample records to see how the tracker looks.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleSeedSampleData}
-                    disabled={seeding}
-                    className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold transition-colors shadow-xs"
-                  >
-                    {seeding ? 'Populating...' : 'Seed Test ₹ Records'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingExpense(null);
-                      setIsAddModalOpen(true);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-900 font-medium transition-colors"
-                  >
-                    + Add Transaction
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* High-Level Stats Summary Cards */}
-            <StatsSummary expenses={expenses} filteredExpenses={expenses} />
-
-            {/* Monthly Transaction Widget */}
-            <Suspense fallback={null}>
-            <MonthlyTransactionWidget
+            {/* Hero: this month's total + Add Expense */}
+            <StatsSummary
               expenses={expenses}
-              onSelectMonthFilter={(yearMonth) => {
-                setTableSearchFilter(yearMonth);
-                showToast(`Filtered transactions table to ${yearMonth}`, 'info');
-                const tableEl = document.getElementById('expense-table-container');
-                if (tableEl) {
-                  tableEl.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              onAddTransaction={() => {
-                setEditingExpense(null);
-                setIsAddModalOpen(true);
-              }}
-            />
-
-            </Suspense>
-
-            {/* The Well-Designed Data Table */}
-            <Suspense fallback={null}>
-            <ExpenseTable
-              expenses={expenses}
-              loading={loading}
-              collectionName={collectionName}
-              externalSearchFilter={tableSearchFilter}
-              onClearExternalSearch={() => setTableSearchFilter('')}
               onAddExpense={() => {
                 setEditingExpense(null);
                 setIsAddModalOpen(true);
               }}
-              onEditExpense={(item) => {
-                setEditingExpense(item);
-                setIsAddModalOpen(true);
-              }}
-              onDeleteExpense={handleDeleteExpense}
-              onInspectDoc={(item) => setInspectItem(item)}
-              onSeedSampleData={handleSeedSampleData}
-              seeding={seeding}
             />
+
+            {/* Simple date-grouped expense list */}
+            <Suspense fallback={null}>
+              <ExpenseList
+                expenses={expenses}
+                loading={loading}
+                onAddExpense={() => {
+                  setEditingExpense(null);
+                  setIsAddModalOpen(true);
+                }}
+                onEditExpense={(item) => {
+                  setEditingExpense(item);
+                  setIsAddModalOpen(true);
+                }}
+                onDeleteExpense={handleDeleteExpense}
+                onSeedSampleData={handleSeedSampleData}
+                seeding={seeding}
+              />
             </Suspense>
           </>
         )}
@@ -458,24 +345,13 @@ export default function App() {
 
       </Suspense>
 
-      {/* Raw Firestore Document Inspector */}
-      <Suspense fallback={null}>
-      <RawDocModal
-        item={inspectItem}
-        onClose={() => setInspectItem(null)}
-        collectionName={collectionName}
-      />
-
-
-      </Suspense>
-
       {/* Delete confirmation */}
       <ConfirmDialog
         isOpen={pendingDelete !== null}
         title="Delete expense?"
         message={
           pendingDelete
-            ? `Are you sure you want to delete "${pendingDelete.title}" from Firestore? This cannot be undone.`
+            ? `Are you sure you want to delete "${pendingDelete.title}"? This cannot be undone.`
             : ''
         }
         confirmLabel="Delete"
