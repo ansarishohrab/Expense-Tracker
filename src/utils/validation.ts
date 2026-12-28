@@ -7,9 +7,11 @@ export const MAX_AMOUNT = 10_000_000; // ₹1 crore
 
 // Note: legacy records may still carry "UPI / GPay"; the form and filters
 // add such values back as extra options so old data stays editable/filterable.
+export const DEFAULT_PAYMENT_METHOD = 'UPI / Google Pay';
+
 export const PAYMENT_METHODS = [
-  'UPI / PhonePe',
   'UPI / Google Pay',
+  'UPI / PhonePe',
   'UPI / Paytm',
   'Amazon Pay / UPI',
   'Credit Card',

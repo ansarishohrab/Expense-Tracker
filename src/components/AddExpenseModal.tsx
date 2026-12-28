@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ExpenseItem } from '../types';
 import { formatLocalDateYMD, parseDateToYMD } from '../utils/date';
-import { CATEGORIES, PAYMENT_METHODS, validateExpenseFields, ExpenseFieldErrors, MAX_TITLE_LENGTH, MAX_NOTES_LENGTH, MAX_AMOUNT } from '../utils/validation';
+import { CATEGORIES, PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD, validateExpenseFields, ExpenseFieldErrors, MAX_TITLE_LENGTH, MAX_NOTES_LENGTH, MAX_AMOUNT } from '../utils/validation';
 import { useModalA11y } from './useModalA11y';
 import { IndianRupee, X, Save, AlertCircle } from 'lucide-react';
 
@@ -17,7 +17,6 @@ interface AddExpenseModalProps {
     notes?: string;
   }) => Promise<void>;
   editingExpense?: ExpenseItem | null;
-  collectionName: string;
 }
 
 
@@ -26,13 +25,12 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   onClose,
   onSave,
   editingExpense,
-  collectionName,
 }) => {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<string>('Food & Dining');
   const [date, setDate] = useState(() => formatLocalDateYMD(new Date()));
-  const [paymentMethod, setPaymentMethod] = useState('UPI / PhonePe');
+  const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,14 +43,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       setAmount(editingExpense.amount ? String(editingExpense.amount) : '');
       setCategory(editingExpense.category || 'Food & Dining');
       setDate(editingExpense.date ? parseDateToYMD(editingExpense.date) : formatLocalDateYMD(new Date()));
-      setPaymentMethod(editingExpense.paymentMethod || 'UPI / PhonePe');
+      setPaymentMethod(editingExpense.paymentMethod || DEFAULT_PAYMENT_METHOD);
       setNotes(editingExpense.notes || '');
     } else {
       setTitle('');
       setAmount('');
       setCategory('Food & Dining');
       setDate(formatLocalDateYMD(new Date()));
-      setPaymentMethod('UPI / PhonePe');
+      setPaymentMethod(DEFAULT_PAYMENT_METHOD);
       setNotes('');
     }
     setError(null);
@@ -95,7 +93,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       onClose();
     } catch (err: any) {
       console.error('Failed to save expense:', err);
-      setError(err?.message || 'Failed to save to Firestore. Please verify permissions.');
+      setError('Could not save this expense. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -125,7 +123,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               {editingExpense ? 'Edit Expense Record' : 'Record New Expense'}
             </h3>
             <p className="text-xs text-slate-500">
-              Saving to Firestore collection: <span className="font-mono text-slate-700 font-medium">"{collectionName}"</span>
+              {editingExpense ? 'Update the details below.' : 'Add a new expense below.'}
             </p>
           </div>
           <button

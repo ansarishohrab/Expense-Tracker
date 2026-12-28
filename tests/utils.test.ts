@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeCsvCell, buildExpensesCsv } from '../src/utils/csv';
-import { validateExpenseInput, PAYMENT_METHODS, MAX_AMOUNT } from '../src/utils/validation';
+import { validateExpenseInput, PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD, MAX_AMOUNT } from '../src/utils/validation';
 import { parseDateToYMD, formatLocalDateYMD } from '../src/utils/date';
 import type { ExpenseItem } from '../src/types';
 
@@ -67,6 +67,7 @@ test('validateExpenseInput rejects bad amounts, future dates, long text', () => 
 
 test('seed payment methods are selectable, without the GPay duplicate', () => {
   assert.ok(PAYMENT_METHODS.includes('UPI / Google Pay'));
+  assert.equal(DEFAULT_PAYMENT_METHOD, 'UPI / Google Pay');
   assert.ok(PAYMENT_METHODS.includes('Amazon Pay / UPI'));
   assert.ok(!PAYMENT_METHODS.includes('UPI / GPay'));
   assert.equal(new Set(PAYMENT_METHODS).size, PAYMENT_METHODS.length);
