@@ -19,6 +19,21 @@ export const PAYMENT_METHODS = [
   'Other',
 ];
 
+export const CATEGORIES = [
+  'Food & Dining',
+  'Groceries',
+  'Shopping',
+  'Bills & Utilities',
+  'Travel & Transport',
+  'Entertainment',
+  'Healthcare',
+  'Education',
+  'Investments',
+  'Personal Care',
+  'Office & Work',
+  'Others',
+] as const;
+
 export interface ExpenseInput {
   title: string;
   amount: number;
@@ -26,6 +41,35 @@ export interface ExpenseInput {
   date: string;
   paymentMethod: string;
   notes?: string;
+}
+
+export type ExpenseFieldErrors = Partial<Record<'title' | 'amount' | 'date' | 'notes', string>>;
+
+/** Per-field errors so the form can show each message next to its input. */
+export function validateExpenseFields(input: ExpenseInput, today = formatLocalDateYMD(new Date())): ExpenseFieldErrors {
+  const errors: ExpenseFieldErrors = {};
+  const title = input.title.trim();
+  if (!title) errors.title = 'Please provide a title or merchant for this expense.';
+  else if (title.length > MAX_TITLE_LENGTH) errors.title = `Title must be ${MAX_TITLE_LENGTH} characters or less.`;
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    errors.amount = 'Please enter a valid amount greater than ₹0.';
+  } else if (input.amount > MAX_AMOUNT) {
+    errors.amount = `Amount must be ₹${MAX_AMOUNT.toLocaleString('en-IN')} or less.`;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    errors.date = 'Please choose a valid date.';
+  } else {
+    const parsed = new Date(`${input.date}T12:00:00`);
+    if (Number.isNaN(parsed.getTime()) || formatLocalDateYMD(parsed) !== input.date) {
+      errors.date = 'Please choose a valid date.';
+    } else if (input.date > today) {
+      errors.date = 'Expense date cannot be in the future. Please pick today or an earlier date.';
+    }
+  }
+  if ((input.notes ?? '').trim().length > MAX_NOTES_LENGTH) {
+    errors.notes = `Notes must be ${MAX_NOTES_LENGTH} characters or less.`;
+  }
+  return errors;
 }
 
 /** Returns an error message, or null when the input is valid. */

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { ExpenseItem } from '../types';
 import { formatINR } from '../utils/currency';
 import { extractYearMonth } from '../utils/date';
+import { pluralize } from '../utils/plural';
 import { IndianRupee, Calendar, Receipt, ArrowUpRight, TrendingUp, TrendingDown } from 'lucide-react';
 
 interface StatsSummaryProps {
@@ -120,7 +121,7 @@ export const StatsSummary: React.FC<StatsSummaryProps> = ({ expenses, filteredEx
           </div>
           <div className="flex items-center justify-between mt-1 text-xs">
             <span className="text-slate-500">
-              {thisMonthExpenses.length} transactions &bull; {monthLabel}
+              {pluralize(thisMonthExpenses.length, 'transaction')} &bull; {monthLabel}
             </span>
             {momChange !== null && (
               <span
@@ -158,7 +159,7 @@ export const StatsSummary: React.FC<StatsSummaryProps> = ({ expenses, filteredEx
             {formatINR(totalAmount)}
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Across {expenses.length} total ledger records
+            Across {pluralize(expenses.length, 'total ledger record')}
           </p>
         </div>
       </div>
@@ -181,7 +182,7 @@ export const StatsSummary: React.FC<StatsSummaryProps> = ({ expenses, filteredEx
             {formatINR(averageAmount)}
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Average across {displayItems.length} records
+            Average across {pluralize(displayItems.length, 'record')}
           </p>
         </div>
       </div>

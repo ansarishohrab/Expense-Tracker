@@ -4,6 +4,8 @@ import { formatINR } from '../utils/currency';
 import { formatDisplayDate, extractYearMonth, formatLocalDateYMD, formatTime } from '../utils/date';
 import { CategoryBadge } from './CategoryBadge';
 import { buildExpensesCsv } from '../utils/csv';
+import { CATEGORIES, PAYMENT_METHODS } from '../utils/validation';
+import { pluralize } from '../utils/plural';
 import {
   Search,
   ArrowUpDown,
@@ -72,21 +74,16 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
   const [pageSize, setPageSize] = useState(10);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Extract unique categories and payment methods for filter dropdowns
+  // Filter dropdowns always list every category / payment method (shared
+  // lists), plus any legacy values present in the data.
   const categories = useMemo(() => {
-    const set = new Set<string>();
-    expenses.forEach((e) => {
-      if (e.category) set.add(e.category);
-    });
-    return Array.from(set).sort();
+    const extras = expenses.map((e) => e.category).filter((c) => c && !(CATEGORIES as readonly string[]).includes(c));
+    return [...CATEGORIES, ...Array.from(new Set(extras)).sort()];
   }, [expenses]);
 
   const paymentMethods = useMemo(() => {
-    const set = new Set<string>();
-    expenses.forEach((e) => {
-      if (e.paymentMethod) set.add(e.paymentMethod);
-    });
-    return Array.from(set).sort();
+    const extras = expenses.map((e) => e.paymentMethod).filter((m) => m && !PAYMENT_METHODS.includes(m));
+    return [...PAYMENT_METHODS, ...Array.from(new Set(extras)).sort()];
   }, [expenses]);
 
   // Filter logic
@@ -412,7 +409,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
         <table id="firestore-expenses-table" className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500 select-none">
-              <th className="w-10 px-4 py-3 text-center">
+              <th className="w-8 sm:w-10 px-2 sm:px-4 py-3 text-center hidden sm:table-cell">
                 <input
                   type="checkbox"
                   aria-label="Select all rows on this page"
@@ -425,7 +422,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
               {/* Date Header */}
               <th
                 onClick={() => handleSort('date')}
-                className="px-4 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors"
+                className="px-2 sm:px-4 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors hidden sm:table-cell"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Date</span>
@@ -436,7 +433,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
               {/* Title Header */}
               <th
                 onClick={() => handleSort('title')}
-                className="px-4 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors min-w-[200px]"
+                className="px-2 sm:px-4 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors min-w-[80px] sm:min-w-[160px] lg:min-w-[200px]"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Description / Merchant</span>
@@ -447,7 +444,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
               {/* Category Header */}
               <th
                 onClick={() => handleSort('category')}
-                className="px-4 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors"
+                className="px-2 sm:px-4 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors hidden lg:table-cell"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Category</span>
@@ -456,31 +453,31 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
               </th>
 
               {/* Payment Mode Header */}
-              <th className="px-4 py-3">
+              <th className="px-2 sm:px-4 py-3 hidden lg:table-cell">
                 <div className="flex items-center gap-1.5">
                   <span>Payment Mode</span>
                 </div>
               </th>
 
               {/* Notes / Details Header */}
-              <th className="px-4 py-3 hidden md:table-cell">
+              <th className="px-4 py-3 hidden lg:table-cell">
                 <span>Notes / Ref</span>
               </th>
 
               {/* Amount (INR) Header */}
               <th
                 onClick={() => handleSort('amount')}
-                className="px-5 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors text-right"
+                className="px-2 sm:px-5 py-3 cursor-pointer hover:text-slate-900 hover:bg-slate-100/70 transition-colors text-right"
               >
                 <div className="flex items-center justify-end gap-1.5">
                   <IndianRupee className="w-3 h-3 text-slate-500" />
-                  <span>Amount (INR)</span>
+                  <span className="hidden sm:inline">Amount (INR)</span><span className="sm:hidden">Amount</span>
                   {renderSortIcon('amount')}
                 </div>
               </th>
 
               {/* Actions Header */}
-              <th className="w-24 px-4 py-3 text-right">
+              <th className="w-20 sm:w-24 px-2 sm:px-4 py-3 text-right">
                 <span>Actions</span>
               </th>
             </tr>
@@ -587,7 +584,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
                     }`}
                   >
                     {/* Checkbox */}
-                    <td className="px-4 py-3.5 text-center">
+                    <td className="px-2 sm:px-4 py-3.5 text-center hidden sm:table-cell">
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -597,11 +594,11 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
                     </td>
 
                     {/* Date */}
-                    <td className="px-4 py-3.5 text-xs whitespace-nowrap">
+                    <td className="px-2 sm:px-4 py-3.5 text-xs whitespace-nowrap hidden sm:table-cell">
                       <div className="font-semibold text-slate-800">
                         {formatDisplayDate(expense.date)}
                       </div>
-                      <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5">
+                      <div className="text-[11px] text-slate-400 font-mono hidden sm:flex items-center gap-1.5">
                         <span>{expense.date}</span>
                         {expense.createdAt && formatTime(expense.createdAt) && (
                           <span className="text-slate-500 font-medium">
@@ -612,22 +609,27 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
                     </td>
 
                     {/* Title / Description */}
-                    <td className="px-4 py-3.5">
-                      <div className="font-semibold text-slate-900 leading-snug">
+                    <td className="px-2 sm:px-4 py-3.5">
+                      <div className="font-semibold text-slate-900 leading-snug break-words">
                         {expense.title}
                       </div>
-                      <div className="text-[11px] text-slate-400 font-mono truncate max-w-[200px]" title={`Firestore ID: ${expense.id}`}>
+                      <div className="text-[11px] text-slate-400 font-mono truncate max-w-[200px] hidden lg:block" title={`Firestore ID: ${expense.id}`}>
                         ID: {expense.id}
+                      </div>
+                      <div className="lg:hidden mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-slate-500 sm:hidden">{formatDisplayDate(expense.date)}</span>
+                        <CategoryBadge category={expense.category} />
+                        <span className="text-[11px] text-slate-500">{expense.paymentMethod || 'UPI / Online'}</span>
                       </div>
                     </td>
 
                     {/* Category */}
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-2 sm:px-4 py-3.5 whitespace-nowrap hidden lg:table-cell">
                       <CategoryBadge category={expense.category} />
                     </td>
 
                     {/* Payment Mode */}
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-2 sm:px-4 py-3.5 whitespace-nowrap hidden lg:table-cell">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80">
                         <CreditCard className="w-3 h-3 text-slate-500" />
                         {expense.paymentMethod || 'UPI / Online'}
@@ -635,25 +637,25 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
                     </td>
 
                     {/* Notes */}
-                    <td className="px-4 py-3.5 text-xs text-slate-500 max-w-[180px] truncate hidden md:table-cell" title={expense.notes}>
+                    <td className="px-4 py-3.5 text-xs text-slate-500 max-w-[180px] truncate hidden lg:table-cell" title={expense.notes}>
                       {expense.notes || <span className="text-slate-300 italic">—</span>}
                     </td>
 
                     {/* Amount in Indian Rupees */}
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <span className="font-mono text-base font-bold text-slate-900 tracking-tight">
+                    <td className="px-2 sm:px-5 py-3.5 text-right whitespace-nowrap">
+                      <span className="font-mono text-sm sm:text-base font-bold text-slate-900 tracking-tight">
                         {formatINR(expense.amount)}
                       </span>
                     </td>
 
                     {/* Actions */}
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <td className="px-2 sm:px-4 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1 justify-end">
                         <button
                           type="button"
                           onClick={() => onInspectDoc(expense)}
                           title="Inspect raw Firestore doc"
-                          className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
+                          className="p-1 text-slate-400 hidden sm:block hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
                         >
                           <FileCode className="w-3.5 h-3.5" />
                         </button>
@@ -695,7 +697,7 @@ export const ExpenseTable: React.FC<ExpenseTableProps> = ({
             <strong className="text-slate-800">
               {Math.min(safePage * pageSize, sortedExpenses.length)}
             </strong>{' '}
-            of <strong className="text-slate-800">{sortedExpenses.length}</strong> records
+            of <strong className="text-slate-800">{sortedExpenses.length}</strong> {sortedExpenses.length === 1 ? 'record' : 'records'}
           </span>
 
           <div className="h-3 w-px bg-slate-200" />
