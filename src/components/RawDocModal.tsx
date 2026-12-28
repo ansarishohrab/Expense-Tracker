@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ExpenseItem } from '../types';
 import { formatINR } from '../utils/currency';
 import { X, Copy, Check, Database } from 'lucide-react';
+import { useModalA11y } from './useModalA11y';
 
 interface RawDocModalProps {
   item: ExpenseItem | null;
@@ -11,6 +12,7 @@ interface RawDocModalProps {
 
 export const RawDocModal: React.FC<RawDocModalProps> = ({ item, onClose, collectionName }) => {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useModalA11y<HTMLDivElement>(item !== null, onClose);
 
   if (!item) return null;
 
@@ -25,10 +27,18 @@ export const RawDocModal: React.FC<RawDocModalProps> = ({ item, onClose, collect
     <div
       id="raw-doc-modal-backdrop"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        ref={dialogRef}
         id="raw-doc-modal-container"
-        className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="raw-doc-modal-title"
+        tabIndex={-1}
+        className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh] outline-none"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
           <div className="flex items-center gap-2.5">
@@ -36,7 +46,7 @@ export const RawDocModal: React.FC<RawDocModalProps> = ({ item, onClose, collect
               <Database className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 id="raw-doc-modal-title" className="text-sm font-semibold text-slate-900">
                 Firestore Document Inspector
               </h3>
               <p className="text-xs text-slate-500 font-mono">

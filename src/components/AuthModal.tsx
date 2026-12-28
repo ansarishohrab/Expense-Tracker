@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useModalA11y } from './useModalA11y';
 import { Mail, Lock, User as UserIcon, Eye, EyeOff, X, AlertCircle, LogIn, UserPlus } from 'lucide-react';
 import { signInWithEmail, signUpWithEmail } from '../firebase';
 import { User } from 'firebase/auth';
@@ -21,6 +22,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -70,8 +72,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
         id="auth-modal-container"
-        className="relative w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden transition-all"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        tabIndex={-1}
+        className="relative w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden transition-all outline-none max-h-[92vh] overflow-y-auto"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100">
@@ -84,7 +91,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 tracking-tight">
+              <h2 id="auth-modal-title" className="text-base font-bold text-slate-900 tracking-tight">
                 {mode === 'signin' ? 'Sign In with Email' : 'Create an Account'}
               </h2>
               <p className="text-xs text-slate-500">

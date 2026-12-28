@@ -15,7 +15,6 @@ import {
   query,
   where,
   limit,
-  Timestamp,
 } from 'firebase/firestore';
 import {
   getAuth,
@@ -29,7 +28,8 @@ import {
 } from 'firebase/auth';
 import defaultConfig from '../firebase-applet-config.json';
 import { ExpenseItem } from './types';
-import { parseDateToYMD, getTimestampMs } from './utils/date';
+import { parseDateToYMD, getTimestampMs, formatLocalDateYMD } from './utils/date';
+import { validateExpenseInput } from './utils/validation';
 
 export enum OperationType {
   CREATE = 'create',
@@ -274,7 +274,7 @@ export function normalizeExpenseDoc(docId: string, data: any): ExpenseItem {
       title: 'Untitled Expense',
       amount: 0,
       category: 'Others',
-      date: new Date().toISOString().split('T')[0],
+      date: formatLocalDateYMD(new Date()),
       rawFields: {},
     };
   }
@@ -350,44 +350,45 @@ export function normalizeExpenseDoc(docId: string, data: any): ExpenseItem {
     data.Tag ||
     'Others';
 
-  // Take date strictly from createdAt key (as requested: "take date from createdAt key not from date key")
+  // The expense's own date field wins; createdAt is only a fallback for
+  // legacy docs without one. (createdAt records when the doc was created
+  // and must not change when the expense date is edited.)
   let rawDate =
-    data.createdAt ??
-    data.CreatedAt ??
-    data.created_at ??
-    data.created ??
-    data.timestamp ??
-    data.Timestamp ??
-    data.datetime ??
-    data.dateTime ??
-    data.date_time ??
+    data.date ??
+    data.Date ??
+    data.transactionDate ??
+    data.transaction_date ??
+    data.transactiondate ??
+    data.txnDate ??
+    data.txn_date ??
+    data.txDate ??
+    data.tx_date ??
+    data.expenseDate ??
+    data.expense_date ??
+    data.expDate ??
+    data.paymentDate ??
+    data.payment_date ??
+    data.purchaseDate ??
+    data.purchase_date ??
+    data.billDate ??
+    data.bill_date ??
+    data.invoiceDate ??
+    data.invoice_date ??
+    data.entryDate ??
+    data.entry_date ??
     undefined;
 
-  // Only if no createdAt or timestamp key is found, fallback to secondary date fields
   if (rawDate === undefined || rawDate === null || rawDate === '') {
     rawDate =
-      data.transactionDate ??
-      data.transaction_date ??
-      data.transactiondate ??
-      data.txnDate ??
-      data.txn_date ??
-      data.txDate ??
-      data.tx_date ??
-      data.date ??
-      data.Date ??
-      data.expenseDate ??
-      data.expense_date ??
-      data.expDate ??
-      data.paymentDate ??
-      data.payment_date ??
-      data.purchaseDate ??
-      data.purchase_date ??
-      data.billDate ??
-      data.bill_date ??
-      data.invoiceDate ??
-      data.invoice_date ??
-      data.entryDate ??
-      data.entry_date ??
+      data.createdAt ??
+      data.CreatedAt ??
+      data.created_at ??
+      data.created ??
+      data.timestamp ??
+      data.Timestamp ??
+      data.datetime ??
+      data.dateTime ??
+      data.date_time ??
       data.time ??
       data.Time ??
       data.addedAt ??
@@ -441,7 +442,9 @@ export function normalizeExpenseDoc(docId: string, data: any): ExpenseItem {
     id: docId,
     ownerId: data.ownerId || '',
     title: String(title),
-    amount: Math.abs(amount),
+    // Keep the stored sign: silently flipping a negative amount to
+    // positive hid refunds/bad data and corrupted totals.
+    amount: Number.isFinite(amount) ? amount : 0,
     category: String(category),
     date: String(date),
     paymentMethod: String(paymentMethod),
@@ -477,11 +480,11 @@ export function subscribeToExpenses(
           normalizeExpenseDoc(docSnap.id, docSnap.data())
         );
 
-        // Sort descending by createdAt/timestamp if present, then by date
+        // Sort descending by expense date, then by creation time
         items.sort((a, b) => {
-          const msA = getTimestampMs(a.createdAt) || (a.date ? new Date(a.date).getTime() : 0);
-          const msB = getTimestampMs(b.createdAt) || (b.date ? new Date(b.date).getTime() : 0);
-          return msB - msA;
+          const byDate = (b.date || '').localeCompare(a.date || '');
+          if (byDate !== 0) return byDate;
+          return (getTimestampMs(b.createdAt) || 0) - (getTimestampMs(a.createdAt) || 0);
         });
         onData(items);
       },
@@ -526,27 +529,21 @@ export async function addExpenseDoc(
     throw new Error('Authentication required: You must be signed in to add a transaction.');
   }
 
+  const validationError = validateExpenseInput(expense);
+  if (validationError) throw new Error(validationError);
+
   try {
     const db = getFirestoreDB();
     const colRef = collection(db, collectionName);
-
-    let createdAtVal: any = serverTimestamp();
-    if (expense.date) {
-      const parts = expense.date.split('-');
-      if (parts.length === 3) {
-        const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0);
-        if (!isNaN(d.getTime())) {
-          createdAtVal = Timestamp.fromDate(d);
-        }
-      }
-    }
 
     return await addDoc(colRef, {
       ownerId: currentUser.uid,
       title: expense.title.trim(),
       amount: Number(expense.amount),
       category: expense.category,
-      createdAt: createdAtVal,
+      // createdAt = when the document was created; the expense's own
+      // calendar date lives in `date` and can be edited independently.
+      createdAt: serverTimestamp(),
       date: expense.date,
       paymentMethod: expense.paymentMethod,
       notes: expense.notes ? expense.notes.trim() : '',
@@ -578,26 +575,38 @@ export async function updateExpenseDoc(
     throw new Error('Authentication required: You must be signed in to update a transaction.');
   }
 
+  if (
+    updatedData.title !== undefined &&
+    updatedData.amount !== undefined &&
+    updatedData.date !== undefined
+  ) {
+    const validationError = validateExpenseInput({
+      title: updatedData.title,
+      amount: updatedData.amount,
+      category: updatedData.category ?? 'Others',
+      date: updatedData.date,
+      paymentMethod: updatedData.paymentMethod ?? '',
+      notes: updatedData.notes,
+    });
+    if (validationError) throw new Error(validationError);
+  }
+
   const path = `${collectionName}/${docId}`;
   try {
     const db = getFirestoreDB();
     const docRef = doc(db, collectionName, docId);
 
+    // Never overwrite createdAt (original creation time) or ownerId;
+    // the edited expense date goes in `date`, edit time in `updatedAt`.
+    const { ...fields } = updatedData as Record<string, unknown>;
+    delete fields.createdAt;
+    delete fields.ownerId;
     const payload: any = {
-      ...updatedData,
-      ownerId: currentUser.uid,
+      ...fields,
+      ...(typeof fields.title === 'string' ? { title: fields.title.trim() } : {}),
+      ...(typeof fields.notes === 'string' ? { notes: fields.notes.trim() } : {}),
       updatedAt: serverTimestamp(),
     };
-
-    if (updatedData.date) {
-      const parts = updatedData.date.split('-');
-      if (parts.length === 3) {
-        const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0);
-        if (!isNaN(d.getTime())) {
-          payload.createdAt = Timestamp.fromDate(d);
-        }
-      }
-    }
 
     return await updateDoc(docRef, payload);
   } catch (error) {
@@ -644,7 +653,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Swiggy Dinner & Biryani',
         amount: 640,
         category: 'Food & Dining',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 4)),
         paymentMethod: 'UPI / PhonePe',
         notes: 'Family dinner order',
       },
@@ -652,7 +661,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Groceries at Reliance Smart',
         amount: 2850,
         category: 'Groceries',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 1)),
         paymentMethod: 'Credit Card',
         notes: 'Monthly staples, atta, daal, oil',
       },
@@ -660,7 +669,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Metro Smart Card Recharge',
         amount: 500,
         category: 'Travel & Transport',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 2)),
         paymentMethod: 'UPI / GPay',
         notes: 'Commute balance refill',
       },
@@ -668,7 +677,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Electricity Bill (BESCOM)',
         amount: 1875,
         category: 'Bills & Utilities',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 3)),
         paymentMethod: 'Net Banking',
         notes: 'Online electricity payment',
       },
@@ -676,7 +685,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Noise Bluetooth Earbuds',
         amount: 1999,
         category: 'Shopping',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 4)),
         paymentMethod: 'Amazon Pay / UPI',
         notes: 'Replaced old earphones',
       },
@@ -684,7 +693,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'PVR Movie & Popcorn Combo',
         amount: 850,
         category: 'Entertainment',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 5)),
         paymentMethod: 'Credit Card',
         notes: 'Weekend weekend outing',
       },
@@ -692,7 +701,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Monthly SIP Mutual Fund',
         amount: 5000,
         category: 'Investments',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 6).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 6)),
         paymentMethod: 'Auto Debit (ECS)',
         notes: 'Nifty 50 Index Fund investment',
       },
@@ -700,7 +709,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Fuel / Petrol Refill',
         amount: 1200,
         category: 'Travel & Transport',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 7)),
         paymentMethod: 'UPI / Paytm',
         notes: 'Indian Oil petrol pump',
       },
@@ -708,7 +717,7 @@ export async function seedSampleIndianExpenses(collectionName: string): Promise<
         title: 'Chai & Samosa Evening Snacks',
         amount: 140,
         category: 'Food & Dining',
-        date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 8).toISOString().split('T')[0],
+        date: formatLocalDateYMD(new Date(Date.now() - 1000 * 60 * 60 * 24 * 8)),
         paymentMethod: 'Cash',
         notes: 'Office tea break',
       },
