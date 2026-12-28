@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeCsvCell, buildExpensesCsv } from '../src/utils/csv';
 import { validateExpenseInput, PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD, MAX_AMOUNT } from '../src/utils/validation';
-import { parseDateToYMD, formatLocalDateYMD } from '../src/utils/date';
+import { parseDateToYMD, formatLocalDateYMD, formatDisplayDate, extractYearMonth } from '../src/utils/date';
 import type { ExpenseItem } from '../src/types';
 
 test('CSV cells escape quotes and neutralise formulas', () => {
@@ -75,8 +75,52 @@ test('seed payment methods are selectable, without the GPay duplicate', () => {
 
 test('date parsing handles YMD and Indian DMY without timezone slip', () => {
   assert.equal(parseDateToYMD('2026-12-28'), '2026-12-28');
+  assert.equal(parseDateToYMD('2026/12/28'), '2026-12-28');
   assert.equal(parseDateToYMD('28/12/2026'), '2026-12-28');
+  assert.equal(parseDateToYMD('28-12-2026'), '2026-12-28');
+  assert.equal(parseDateToYMD('2026-12-28T10:30:00'), '2026-12-28');
   assert.equal(formatLocalDateYMD(new Date(2026, 11, 28, 23, 59)), '2026-12-28');
+});
+
+test('legacy bank-import dates normalize to YYYY-MM-DD (latest sorts first)', () => {
+  // The exact rows from Sohrab's screenshot: Aug/Sep/Jun 2026 legacy
+  // rows were rendering "26 Aug 9" etc. and sorting above December.
+  assert.equal(parseDateToYMD('09-Aug-26'), '2026-08-09');
+  assert.equal(parseDateToYMD('9 Aug 26'), '2026-08-09');
+  assert.equal(parseDateToYMD('9-08-26'), '2026-08-09');
+  assert.equal(parseDateToYMD('09-08-26'), '2026-08-09');
+  assert.equal(parseDateToYMD('09/08/26'), '2026-08-09');
+  assert.equal(parseDateToYMD('30-Sep-26'), '2026-09-30');
+  assert.equal(parseDateToYMD('30-09-26'), '2026-09-30');
+  assert.equal(parseDateToYMD('30 Jun 26'), '2026-06-30');
+  assert.equal(parseDateToYMD('28-Dec-26'), '2026-12-28');
+  assert.equal(parseDateToYMD('28 Dec 2026'), '2026-12-28');
+  assert.equal(parseDateToYMD('09-August-2026'), '2026-08-09');
+  assert.equal(parseDateToYMD('Aug 9, 2026'), '2026-08-09');
+  assert.equal(parseDateToYMD('Dec 28 26'), '2026-12-28');
+  assert.equal(parseDateToYMD('09-Aug-26 10:30'), '2026-08-09');
+  assert.equal(parseDateToYMD('28/12/26, 2:30 PM'), '2026-12-28');
+  assert.equal(parseDateToYMD('01-Jan-00'), '2000-01-01');
+  assert.equal(parseDateToYMD('31-Dec-99'), '2099-12-31');
+
+  // Normalized strings sort chronologically: Dec > Sep > Aug > Jun.
+  const sorted = ['09-Aug-26', '2026-12-28', '30-06-26', '30-Sep-26']
+    .map(parseDateToYMD)
+    .sort((a, b) => b.localeCompare(a));
+  assert.deepEqual(sorted, ['2026-12-28', '2026-09-30', '2026-08-09', '2026-06-30']);
+
+  // Labels and month stats read the real date, not day-as-year.
+  assert.equal(formatDisplayDate('9-08-26'), '09 Aug 2026');
+  assert.equal(formatDisplayDate('2026-08-09'), '09 Aug 2026');
+  assert.deepEqual(extractYearMonth('30-Sep-26'), { year: 2026, month: 8 });
+});
+
+test('invalid calendar dates are not silently rolled over', () => {
+  assert.equal(parseDateToYMD('31-Feb-26'), '31-Feb-26');
+  assert.equal(parseDateToYMD('29-02-26'), '29-02-26'); // 2026 not a leap year
+  assert.equal(parseDateToYMD('29-Feb-28'), '2028-02-29'); // 2028 is
+  assert.equal(parseDateToYMD('2026-13-01'), '2026-13-01');
+  assert.equal(parseDateToYMD('32-01-26'), '32-01-26');
 });
 
 import { validateExpenseFields, CATEGORIES } from '../src/utils/validation';
