@@ -244,3 +244,28 @@ test('monthComparison: January compares with December last year, legacy dates co
   assert.equal(result.direction, 'down');
   assert.equal(result.percentChange, -85);
 });
+
+import { monthSummary } from '../src/utils/stats';
+import { msUntilNextMidnight } from '../src/utils/date';
+
+test('monthSummary: January 2027 counts January only, not December or last January', () => {
+  const jan1 = new Date(2027, 0, 1, 12, 0);
+  const items: ExpenseItem[] = [
+    { id: '1', title: 'New year chai', amount: 60, category: 'Food & Dining', date: '2027-01-01' },
+    { id: '2', title: 'Legacy Jan row', amount: 140, category: 'Food & Dining', date: '01-Jan-27' },
+    { id: '3', title: 'December bill', amount: 9000, category: 'Bills & Utilities', date: '2026-12-31' },
+    { id: '4', title: 'Last January', amount: 5000, category: 'Groceries', date: '2026-01-15' },
+  ];
+  const summary = monthSummary(items, jan1);
+  assert.equal(summary.monthTotal, 200);
+  assert.equal(summary.monthCount, 2);
+  assert.equal(summary.todayTotal, 60);
+  assert.equal(summary.average, 100);
+});
+
+test('msUntilNextMidnight: page open on 31 Dec rolls into 1 Jan', () => {
+  // 23:59:00 on 31 Dec 2026 -> 60s to 1 Jan 2027
+  assert.equal(msUntilNextMidnight(new Date(2026, 11, 31, 23, 59, 0)), 60_000);
+  // Noon on 1 Jan 2027 -> 12h to 2 Jan
+  assert.equal(msUntilNextMidnight(new Date(2027, 0, 1, 12, 0, 0)), 12 * 60 * 60 * 1000);
+});
