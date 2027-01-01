@@ -4,6 +4,7 @@ import { formatINR } from '../utils/currency';
 import { extractYearMonth, formatLocalDateYMD } from '../utils/date';
 import { groupExpensesByDate } from '../utils/grouping';
 import { getCategoryMeta } from './CategoryBadge';
+import { useToday } from './useToday';
 import { buildExpensesCsv } from '../utils/csv';
 import { CATEGORIES, PAYMENT_METHODS } from '../utils/validation';
 import { pluralize } from '../utils/plural';
@@ -60,6 +61,9 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   });
   const [sort, setSort] = useState<SortOption>('date-desc');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // Fresh date across midnight / New Year, so "This Month" and the
+  // Today/Yesterday labels roll into January without a reload.
+  const today = useToday();
 
   // Filter dropdowns always list every category / payment method (shared
   // lists), plus any legacy values present in the data (e.g. old "UPI / GPay").
@@ -110,8 +114,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
         return false;
       }
       if (filters.dateRange !== 'all') {
-        const todayStr = formatLocalDateYMD(new Date());
-        const now = new Date();
+        const todayStr = formatLocalDateYMD(today);
+        const now = today;
         if (filters.dateRange === 'today') {
           if (item.date !== todayStr) return false;
         } else if (filters.dateRange === 'this_week') {
@@ -131,7 +135,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
       }
       return true;
     });
-  }, [expenses, filters]);
+  }, [expenses, filters, today]);
 
   const sortedExpenses = useMemo(() => {
     const list = [...filteredExpenses];
@@ -157,8 +161,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   const visibleExpenses = sortedExpenses.slice(0, visibleCount);
   const isDateSorted = sort === 'date-desc' || sort === 'date-asc';
   const groups = useMemo(
-    () => (isDateSorted ? groupExpensesByDate(visibleExpenses) : []),
-    [visibleExpenses, isDateSorted],
+    () => (isDateSorted ? groupExpensesByDate(visibleExpenses, today) : []),
+    [visibleExpenses, isDateSorted, today],
   );
 
   // CSV export (Blob download; formula-looking cells neutralised in buildExpensesCsv)

@@ -164,6 +164,18 @@ export function formatLocalDateYMD(d: Date): string {
 }
 
 /**
+ * Milliseconds from `now` until the next local midnight. The hero,
+ * "This Month" filter and Today/Yesterday labels all read the current
+ * date, so a page left open across midnight (e.g. 31 Dec -> 1 Jan)
+ * must re-read it then — otherwise it keeps showing December and the
+ * new month's expenses never appear until a manual reload.
+ */
+export function msUntilNextMidnight(now = new Date()): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return Math.max(0, next.getTime() - now.getTime());
+}
+
+/**
  * Extracts year and 0-indexed month from a YMD or parsed date string
  */
 export function extractYearMonth(dateStr: string): { year: number; month: number } | null {

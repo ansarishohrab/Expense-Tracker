@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 import { ExpenseItem } from '../types';
 import { formatINR } from '../utils/currency';
-import { extractYearMonth, formatLocalDateYMD } from '../utils/date';
 import { pluralize } from '../utils/plural';
 import { monthComparison } from '../utils/comparison';
+import { monthSummary } from '../utils/stats';
+import { useToday } from './useToday';
 import { Minus, Plus, TrendingDown, TrendingUp } from 'lucide-react';
 
 interface StatsSummaryProps {
@@ -21,37 +22,17 @@ const MONTH_NAMES = [
  * Add Expense button, and a single quiet row of secondary stats.
  */
 export const StatsSummary: React.FC<StatsSummaryProps> = ({ expenses, onAddExpense }) => {
-  const stats = useMemo(() => {
-    const now = new Date();
-    const currYear = now.getFullYear();
-    const currMonth = now.getMonth();
-    const todayStr = formatLocalDateYMD(now);
-
-    let monthTotal = 0;
-    let monthCount = 0;
-    let todayTotal = 0;
-    let highest: ExpenseItem | null = null;
-
-    for (const item of expenses) {
-      const ym = extractYearMonth(item.date);
-      if (ym && ym.year === currYear && ym.month === currMonth) {
-        monthTotal += item.amount || 0;
-        monthCount += 1;
-      }
-      if (item.date === todayStr) todayTotal += item.amount || 0;
-      if (!highest || item.amount > highest.amount) highest = item;
-    }
-
-    return {
-      monthTotal,
-      monthCount,
-      todayTotal,
-      monthLabel: `${MONTH_NAMES[currMonth]} ${currYear}`,
-      average: monthCount > 0 ? monthTotal / monthCount : 0,
-      highest,
-      comparison: monthComparison(expenses, now),
-    };
-  }, [expenses]);
+  // Fresh date even if the page stayed open across midnight / New Year:
+  // without it the hero keeps showing December on 1 January.
+  const today = useToday();
+  const stats = useMemo(
+    () => ({
+      ...monthSummary(expenses, today),
+      monthLabel: `${MONTH_NAMES[today.getMonth()]} ${today.getFullYear()}`,
+      comparison: monthComparison(expenses, today),
+    }),
+    [expenses, today],
+  );
 
   const { comparison } = stats;
   const prevMonthName = MONTH_NAMES[comparison.previousMonth];
